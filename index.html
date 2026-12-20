@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanoon Code</title>
+<meta name="claude:search" content="A reader and search tool for Indian laws: central Acts and the Acts of every state and union territory, with their sections, rules and notifications, taken from India Code. Search by title, section heading or full text, read a law section by section in English and its official translations, and look up which new criminal law section replaced an old IPC, CrPC or Evidence Act section.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f2f2f2);--soft:light-dark(#5a5a5a,#a8a8a8);--line:light-dark(#e3e3e3,#262626);--mint:#b8f5d0;--field:light-dark(#b8f5d0,#0b0b0b);--fieldink:light-dark(#0b0b0b,#b8f5d0);--card:light-dark(#f6f6f6,#151515);--hi:light-dark(#d7fbe5,#11331f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans Devanagari","Noto Sans Tamil",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+a{color:inherit}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);border-radius:999px;cursor:pointer}
+button.on,button:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #19a463;outline-offset:2px}
+input,select{min-height:44px;border:1.5px solid var(--ink);border-radius:10px;padding:0 12px;background:var(--bg)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.top{background:var(--field);color:var(--fieldink)}
+header.top .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;padding-block:36px 28px;align-items:end}
+header.top h1{font-size:clamp(34px,5vw,52px);letter-spacing:-.02em}
+header.top p{margin:.6em 0 0;max-width:60ch}
+.big{display:flex;gap:28px;flex-wrap:wrap;margin-top:20px}
+.big b{display:block;font:700 clamp(28px,4vw,40px)/1 "Space Grotesk",sans-serif}
+.big span{font-size:14px}
+.bars{display:grid;gap:4px;font-size:13px}
+.bars div{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4em;gap:8px;align-items:center;cursor:pointer}
+.bars i{display:block;height:12px;background:currentColor;border-radius:2px}
+.bars em{font-style:normal;text-align:right}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:8px;padding-block:10px;overflow-x:auto}
+nav.tabs button{flex:none}
+.searchrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:20px 0 12px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.filters select{max-width:100%}
+.meta{color:var(--soft);font-size:14px}
+ul.res{list-style:none;margin:0;padding:0}
+ul.res li{border-top:1px solid var(--line);padding:14px 0}
+ul.res a.t{font-weight:600;text-decoration:none}
+ul.res a.t:hover{text-decoration:underline}
+.chip{display:inline-block;font-size:13px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;margin:2px 4px 2px 0;white-space:nowrap}
+.chip.g{background:var(--hi);border-color:transparent}
+.pager{display:flex;gap:8px;align-items:center;margin:16px 0 40px}
+mark{background:var(--hi);color:inherit}
+.reader{display:grid;grid-template-columns:260px minmax(0,1fr);gap:32px;margin:24px 0 60px}
+.toc{position:sticky;top:72px;max-height:calc(100vh - 90px);overflow:auto;font-size:14px;border-right:1px solid var(--line);padding-right:12px}
+.toc a{display:block;padding:4px 0;text-decoration:none;color:var(--soft)}
+.toc a:hover{color:var(--ink)}
+.lawhead h2{font-size:clamp(28px,4vw,40px)}
+.box{background:var(--card);border-radius:12px;padding:14px 16px;margin:14px 0}
+.sec{border-top:1px solid var(--line);padding:18px 0}
+.sec h3{font-size:19px;margin-bottom:8px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+.txt{white-space:pre-wrap}
+.lang{font-size:12px;color:var(--soft);margin-bottom:4px;text-transform:none}
+.foot{font-size:14px;color:var(--soft);white-space:pre-wrap;margin-top:8px}
+.warn{border-left:4px solid #e0a100;padding-left:10px}
+.tool{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-size:14px;color:var(--soft);min-height:1.5em}
+table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.hidden{display:none}
+@media(max-width:860px){header.top .wrap{grid-template-columns:1fr}.reader{grid-template-columns:1fr}.toc{position:static;max-height:220px;border-right:0;border-bottom:1px solid var(--line)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+ <div class="wrap">
+  <div>
+   <h1>Every Indian law, searchable and readable</h1>
+   <p>Central Acts and the Acts of all 36 states and union territories, with their sections, rules and notifications. Text comes from India Code, the Government of India's official legal repository.</p>
+   <div class="big" id="stats"><div><b>…</b><span>Loading the catalogue</span></div></div>
+  </div>
+  <div>
+   <div class="meta" style="color:inherit;margin-bottom:6px">Laws by jurisdiction (tap to filter)</div>
+   <div class="bars" id="jurbars"></div>
+  </div>
+ </div>
+</header>
+<nav class="tabs"><div class="wrap">
+ <button id="t-find" class="on">Find laws</button>
+ <button id="t-sec">Search sections</button>
+ <button id="t-map">Old law to new law</button>
+ <button id="t-sub">Rules and notifications</button>
+ <button id="t-about">About the data</button>
+</div></nav>
+
+<main class="wrap">
+ <section id="v-find">
+  <form class="searchrow" id="f-find"><input id="q" type="search" placeholder="Search titles, e.g. tenancy, consumer, RTI, Maharashtra shops" aria-label="Search laws"><button>Search</button></form>
+  <div class="filters">
+   <select id="fj" aria-label="Jurisdiction"></select>
+   <select id="ft" aria-label="Type"></select>
+   <select id="fs" aria-label="Sector"></select>
+   <select id="fr" aria-label="Status"><option value="">In force and repealed</option><option value="0">In force only</option><option value="1">Repealed only</option></select>
+   <select id="fo" aria-label="Sort"><option value="rel">Best match</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="az">A to Z</option></select>
+  </div>
+  <div class="meta" id="findcount"></div>
+  <ul class="res" id="findres"></ul>
+  <div class="pager" id="findpager"></div>
+ </section>
+
+ <section id="v-sec" class="hidden">
+  <form class="searchrow" id="f-sec"><input id="qs" type="search" placeholder="Search section headings, e.g. bail, eviction, maternity leave" aria-label="Search sections"><button>Search</button></form>
+  <div class="filters"><select id="sj" aria-label="Jurisdiction"></select>
+   <button type="button" id="fulltext">Search full text in this jurisdiction</button></div>
+  <div class="status" id="secstatus"></div>
+  <ul class="res" id="secres"></ul>
+ </section>
+
+ <section id="v-map" class="hidden">
+  <h2 style="margin-top:24px;font-size:28px">Which new section replaced the old one?</h2>
+  <p class="meta">From the official correspondence tables of the Bureau of Police Research &amp; Development. The three new criminal laws replaced the old ones on 1 July 2024.</p>
+  <form class="searchrow" id="f-map" style="grid-template-columns:auto minmax(0,1fr) auto">
+   <select id="mlaw" aria-label="Old law"><option value="ipc_bns">IPC to BNS</option><option value="crpc_bnss">CrPC to BNSS</option><option value="iea_bsa">Evidence Act to BSA</option></select>
+   <input id="mq" type="search" placeholder="Section number or words, e.g. 420, 302, 154, bail" aria-label="Section or words"><button>Look up</button>
+  </form>
+  <div class="meta" id="mapcount"></div>
+  <div class="scroll"><table class="stack" id="maptab"></table></div>
+ </section>
+
+ <section id="v-sub" class="hidden">
+  <form class="searchrow" id="f-sub"><input id="qr" type="search" placeholder="Search rules, notifications, orders and circulars" aria-label="Search rules and notifications"><button>Search</button></form>
+  <div class="filters"><select id="rj" aria-label="Jurisdiction"></select><select id="rt" aria-label="Type"></select></div>
+  <div class="meta" id="subcount"></div>
+  <ul class="res" id="subres"></ul>
+  <div class="pager" id="subpager"></div>
+ </section>
+
+ <section id="v-law" class="hidden"></section>
+
+ <section id="v-about" class="hidden">
+  <div style="max-width:72ch;margin:24px 0 60px">
+   <h2 style="font-size:28px">About the data</h2>
+   <p>Every record comes from <a href="https://indiacode.gov.in">India Code</a>, run by the Legislative Department of the Ministry of Law and Justice. Each law and each section links back to its page there, and the raw scraped records are kept beside the dataset.</p>
+   <p><b>Languages.</b> English is the authoritative text of Acts under Article 348 of the Constitution unless a state law says otherwise. Official Hindi, Tamil and other translations are shown where India Code has them. Hindi PDFs on India Code use old fonts that copy as garbled text, so Hindi shown here was read again with free OCR (Tesseract) and may contain recognition errors. The Translate button uses your browser's built-in, on-device translator where available; that text is a machine translation, not an official one.</p>
+   <p><b>Sectors.</b> Taken from India Code's own subject keywords where present, otherwise inferred from the administering ministry.</p>
+   <p><b>Old to new criminal law.</b> From the BPR&amp;D correspondence tables (Ministry of Home Affairs).</p>
+   <p><b>Not legal advice.</b> Always check the current text on India Code and the e-Gazette before relying on it.</p>
+   <div class="meta" id="gen"></div>
+  </div>
+ </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

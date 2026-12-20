@@ -1,0 +1,81 @@
+# Keep personal information out of this repo.
+
+# Logs of any kind (scrapers, servers, shells)
+*.log
+logs/
+log/
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Secrets, keys and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+secrets*.json
+service-account*.json
+token*.json
+.netrc
+.npmrc
+.pypirc
+
+# Claude, editor and tool settings that can hold names, emails, paths or tokens
+.claude/settings.local.json
+.claude/*.local.*
+.vscode/
+.idea/
+*.code-workspace
+.history/
+
+# Personal notes, drafts and scratch files
+notes/
+private/
+personal/
+scratch/
+tmp/
+temp/
+*.private.*
+*.personal.*
+*.draft.*
+
+# Shell and database history
+.bash_history
+.zsh_history
+.python_history
+*.sqlite-journal
+
+# Raw scrape dumps, archives and downloads (large, and may carry local paths or account names)
+raw/
+raw_*.tar.gz
+*.zip
+*.tar
+*.tar.gz
+*.7z
+downloads/
+ocr/
+
+# Build and runtime clutter
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+.cache/
+dist/
+
+# Operating system files (can expose usernames and folder names)
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
