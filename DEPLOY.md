@@ -1,6 +1,6 @@
 # Put Kanoon Code on GitHub Pages
 
-This folder is the whole site: `index.html`, `app.js`, `.nojekyll` and `data/` (about 115 MB, 63 files, the largest 4.2 MB).
+This folder is the whole site: `index.html`, `app.js`, `chat.js`, `.nojekyll` and `data/` (about 205 MB; the largest file is the 19 MB search index shard).
 That is well inside the GitHub Pages limits of 1 GB per site and 100 MB per file.
 
 ## Steps
@@ -22,3 +22,8 @@ That is well inside the GitHub Pages limits of 1 GB per site and 100 MB per file
 - The data files are gzipped JSON (`.json.gz`). The page unzips them in the browser, so no build step or server is needed.
 - To refresh the data, rerun the scripts in `kanooncode-dataset/v1/scripts/` (`harvest2.py`, `harvest_bundles.py`,
   `harvest_text.py`, `build_all.py`), then gzip the JSON files in the web data folder into `data/`.
+
+## Ask AI
+- `data/vec/` holds the search index: one 384-number fingerprint per section from the open `bge-small-en-v1.5` model, stored as int8 (`vec-*.bin`), plus `meta.json` that maps each fingerprint to its law and section.
+- No AI model is stored in this repo. The search model (`Xenova/bge-small-en-v1.5`) and the chat models (WebLLM: Qwen, Llama, Gemma) download from Hugging Face in the visitor's browser on first use and are cached there. Chrome's built-in model is also offered.
+- Rebuild the index after a data refresh with `scripts/embed.py` (about 70 minutes on 4 CPU cores).

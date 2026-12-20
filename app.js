@@ -41,18 +41,18 @@ function hl(text, ws) {
 }
 
 // ---------- views ----------
-const VIEWS = ["find", "sec", "map", "sub", "about", "law"];
+const VIEWS = ["find", "ask", "sec", "map", "sub", "about", "law"];
 function show(v) {
   for (const x of VIEWS) { $("v-" + x).classList.toggle("hidden", x !== v); const b = $("t-" + x); if (b) b.classList.toggle("on", x === v); }
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith("law-")) { const i = C.byHash[h.split("--")[0]]; if (i != null) return openLaw(i, h.split("--")[1]); }
-  const v = {sections:"sec", "old-to-new":"map", rules:"sub", about:"about"}[h] || "find";
+  const v = {ask:"ask", sections:"sec", "old-to-new":"map", rules:"sub", about:"about"}[h] || "find";
   show(v);
-  if (v === "map") loadMap(); if (v === "sub") loadSub(); if (v === "sec") loadHeads();
+  if (v === "ask") loadAsk(); if (v === "map") loadMap(); if (v === "sub") loadSub(); if (v === "sec") loadHeads();
 }
-for (const [b, h] of [["find", ""], ["sec", "sections"], ["map", "old-to-new"], ["sub", "rules"], ["about", "about"]])
+for (const [b, h] of [["find", ""], ["ask", "ask"], ["sec", "sections"], ["map", "old-to-new"], ["sub", "rules"], ["about", "about"]])
   $("t-" + b).addEventListener("click", () => { if (location.hash.slice(1) === h) route(); else location.hash = h; });
 addEventListener("hashchange", route);
 
@@ -293,6 +293,11 @@ function drawSub(ws) {
 }
 $("f-sub").addEventListener("submit", e => { e.preventDefault(); runSub(); });
 $("rj").addEventListener("change", runSub); $("rt").addEventListener("change", runSub);
+
+// ---------- ask AI (chat.js, loaded on first use) ----------
+let askReady = null;
+function loadAsk() { if (!askReady) askReady = import("./chat.js").then(m => m.initAsk()).catch(e => { $("askstatus").textContent = "Could not load the chat: " + e.message; }); return askReady; }
+window.KC = { get C() { return C; }, get F() { return F; }, row, loadShard, lawHash, jurName, loadHeads };
 
 // ---------- boot ----------
 (async () => {

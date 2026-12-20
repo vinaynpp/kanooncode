@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kanoon Code</title>
-<meta name="claude:search" content="A reader and search tool for Indian laws: central Acts and the Acts of every state and union territory, with their sections, rules and notifications, taken from India Code. Search by title, section heading or full text, read a law section by section in English and its official translations, and look up which new criminal law section replaced an old IPC, CrPC or Evidence Act section.">
+<meta name="claude:search" content="A reader and search tool for Indian laws: central Acts and the Acts of every state and union territory, with their sections, rules and notifications, taken from India Code. Search by title, section heading or full text, ask questions to an AI that runs in the browser and cites sections, read a law section by section in English and its official translations, and look up which new criminal law section replaced an old IPC, CrPC or Evidence Act section.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -64,6 +64,12 @@ mark{background:var(--hi);color:inherit}
 .status{font-size:14px;color:var(--soft);min-height:1.5em}
 table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
 .hidden{display:none}
+#asklog{display:grid;gap:12px;margin:12px 0}
+.msg{padding:12px 14px;border-radius:12px;max-width:900px}
+.msg.user{background:var(--ink);color:var(--bg);justify-self:end}
+.msg.bot{background:var(--card)}
+.msg .txt{white-space:pre-wrap}
+.srcs{font-size:14px;margin:10px 0 0;padding-left:1.4em}
 @media(max-width:860px){header.top .wrap{grid-template-columns:1fr}.reader{grid-template-columns:1fr}.toc{position:static;max-height:220px;border-right:0;border-bottom:1px solid var(--line)}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -86,6 +92,7 @@ table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line)
 </header>
 <nav class="tabs"><div class="wrap">
  <button id="t-find" class="on">Find laws</button>
+ <button id="t-ask">Ask AI</button>
  <button id="t-sec">Search sections</button>
  <button id="t-map">Old law to new law</button>
  <button id="t-sub">Rules and notifications</button>
@@ -105,6 +112,16 @@ table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line)
   <div class="meta" id="findcount"></div>
   <ul class="res" id="findres"></ul>
   <div class="pager" id="findpager"></div>
+ </section>
+
+ <section id="v-ask" class="hidden">
+  <h2 style="margin-top:24px;font-size:28px">Ask about any Indian law</h2>
+  <p class="meta">Your question is matched against all sections in this database, then an AI model running on your own device answers from those sections and cites them. Nothing you type leaves your browser. The model downloads once from Hugging Face and is then cached.</p>
+  <div class="filters"><select id="askmodel" aria-label="AI model"></select><select id="askjur" aria-label="Jurisdiction"></select><button type="button" id="askclear">New chat</button></div>
+  <div id="asklog"></div>
+  <form class="searchrow" id="askform"><input id="askq" type="search" placeholder="e.g. Can my landlord evict me without notice in Maharashtra?" aria-label="Your question"><button id="askbtn">Ask</button></form>
+  <div class="status" id="askstatus"></div>
+  <p class="meta">Small AI models make mistakes. Always open the cited sections and check them. This is not legal advice.</p>
  </section>
 
  <section id="v-sec" class="hidden">
@@ -142,6 +159,7 @@ table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line)
    <p>Every record comes from <a href="https://indiacode.gov.in">India Code</a>, run by the Legislative Department of the Ministry of Law and Justice. Each law and each section links back to its page there, and the raw scraped records are kept beside the dataset.</p>
    <p><b>Languages.</b> English is the authoritative text of Acts under Article 348 of the Constitution unless a state law says otherwise. Official Hindi, Tamil and other translations are shown where India Code has them. Hindi PDFs on India Code use old fonts that copy as garbled text, so Hindi shown here was read again with free OCR (Tesseract) and may contain recognition errors. The Translate button uses your browser's built-in, on-device translator where available; that text is a machine translation, not an official one.</p>
    <p><b>Sectors.</b> Taken from India Code's own subject keywords where present, otherwise inferred from the administering ministry.</p>
+   <p><b>Ask AI.</b> Every section was turned into a numeric fingerprint with the open bge-small-en-v1.5 model, and those fingerprints ship with this site (about 85 MB, downloaded once). Your question gets the same treatment in your browser, the closest sections are picked, and an open model you choose (Qwen, Llama or Gemma through WebLLM, or Chrome's built-in model) writes an answer from them. The models come from Hugging Face and the MLC project's servers, not from this site. Nothing is sent to any server of ours.</p>
    <p><b>Old to new criminal law.</b> From the BPR&amp;D correspondence tables (Ministry of Home Affairs).</p>
    <p><b>Not legal advice.</b> Always check the current text on India Code and the e-Gazette before relying on it.</p>
    <div class="meta" id="gen"></div>
