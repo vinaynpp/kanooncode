@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b8f5d0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Kanoon Code">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Kanoon Code</title>
 <meta name="claude:search" content="A reader and search tool for Indian laws: central Acts and the Acts of every state and union territory, with their sections, rules and notifications, taken from India Code. Search by title, section heading or full text, ask questions to an AI that runs in the browser and cites sections, read a law section by section in English and its official translations, and look up which new criminal law section replaced an old IPC, CrPC or Evidence Act section.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,6 +78,44 @@ table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line)
 .srcs{font-size:14px;margin:10px 0 0;padding-left:1.4em}
 @media(max-width:860px){header.top .wrap{grid-template-columns:1fr}.reader{grid-template-columns:1fr}.toc{position:static;max-height:220px;border-right:0;border-bottom:1px solid var(--line)}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+nav.tabs .brand{display:none;scroll-snap-align:start;font:700 17px/44px "Space Grotesk",sans-serif;text-decoration:none;flex:none;padding-right:4px}
+.mobnote{display:none}
+.toc summary{display:none}
+@media(max-width:700px){
+ .wrap{padding:0 14px}
+ header.top .wrap{gap:0;padding-block:18px 16px}
+ header.top h1{font-size:26px}
+ header.top p{font-size:14px;margin-top:.4em}
+ header.top .wrap>div:nth-child(2){display:none}
+ .big{gap:6px 18px;margin-top:12px}
+ .big b{font-size:22px}.big span{font-size:12px}
+ body:not([data-view=find]) header.top{display:none}
+ nav.tabs .brand{display:block}
+ nav.tabs .wrap{gap:6px;padding-block:8px;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:40px}
+ nav.tabs .wrap::-webkit-scrollbar{display:none}
+ nav.tabs button{min-height:38px;padding:0 13px;font-size:15px;scroll-snap-align:start}
+ .searchrow{margin:14px 0 10px}
+ .filters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .filters select,.filters button{width:100%}
+ #v-ask .filters{grid-template-columns:1fr 1fr}
+ #v-ask .filters #askmodel{grid-column:1/-1}
+ #askform{position:sticky;bottom:0;z-index:4;background:var(--bg);margin:0 -14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+ .msg{padding:10px 12px}
+ .mobnote{display:block}
+ .reader{gap:0;margin-top:14px}
+ .toc{position:sticky;top:55px;z-index:3;max-height:none;overflow:visible;border:0;padding:0;background:var(--bg)}
+ .toc summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 14px;border:1.5px solid var(--ink);border-radius:10px;cursor:pointer;font-weight:600;background:var(--bg)}
+ .toc details[open] .toclist{max-height:55vh;overflow:auto;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:6px 14px;background:var(--bg)}
+ .toc a{padding:9px 0;border-bottom:1px solid var(--line)}
+ .lawhead{margin-top:16px}
+ .lawhead h2{font-size:26px}
+ .tool input,.tool select{flex:1 1 100%}
+ .tool button{flex:1 1 auto}
+ .cols{grid-template-columns:1fr;gap:12px}
+ .sec h3{font-size:17px}
+ html{scroll-padding-top:120px}
+ .pager{justify-content:space-between}
+}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -91,6 +135,7 @@ table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line)
  </div>
 </header>
 <nav class="tabs"><div class="wrap">
+ <a class="brand" href="#">Kanoon Code</a>
  <button id="t-find" class="on">Find laws</button>
  <button id="t-ask">Ask AI</button>
  <button id="t-sec">Search sections</button>
@@ -118,6 +163,7 @@ table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line)
   <h2 style="margin-top:24px;font-size:28px">Ask about any Indian law</h2>
   <p class="meta">Your question is matched against all sections in this database, then an AI model running on your own device answers from those sections and cites them. Nothing you type leaves your browser. The model downloads once from Hugging Face and is then cached.</p>
   <div class="filters"><select id="askmodel" aria-label="AI model"></select><select id="askjur" aria-label="Jurisdiction"></select><button type="button" id="askclear">New chat</button></div>
+  <p class="meta warn mobnote">On a phone: the first question downloads a search index of about 85 MB, and an AI model is 0.4 GB or more. Use Wi-Fi, or pick "Search only". Phones with WebGPU (recent Chrome on Android, Safari on iOS 26) can run the small models; others can use Search only.</p>
   <div id="asklog"></div>
   <form class="searchrow" id="askform"><input id="askq" type="search" placeholder="e.g. Can my landlord evict me without notice in Maharashtra?" aria-label="Your question"><button id="askbtn">Ask</button></form>
   <div class="status" id="askstatus"></div>

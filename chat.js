@@ -159,6 +159,7 @@ async function ask(e) {
   e.preventDefault();
   const q = $("askq").value.trim(); if (!q || busy) return;
   busy = true; $("askbtn").disabled = true; $("askq").value = "";
+  if (matchMedia("(pointer: coarse)").matches) $("askq").blur(); // close the phone keyboard so the answer is visible
   const model = $("askmodel").value, jur = $("askjur").value;
   addMsg("user", esc(q));
   const bot = addMsg("bot", '<div class="txt">Searching every section…</div>');
@@ -188,7 +189,10 @@ export function initAsk() {
   const sel = $("askmodel");
   sel.innerHTML = MODELS.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("") +
     `<option value="chrome">Chrome's built-in model (no download if Chrome already has it)</option><option value="none">Search only, no AI</option>`;
-  try { const saved = localStorage.getItem("kc-model"); if (saved && [...sel.options].some(o => o.value === saved)) sel.value = saved; } catch {}
+  let saved = null;
+  try { saved = localStorage.getItem("kc-model"); if (saved && [...sel.options].some(o => o.value === saved)) sel.value = saved; else saved = null; } catch {}
+  // Phones: default to the smallest model unless the user already picked one.
+  if (!saved && matchMedia("(max-width: 700px), (pointer: coarse)").matches) sel.value = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
   if (!navigator.gpu && sel.value !== "chrome") sel.value = ("LanguageModel" in self) ? "chrome" : "none";
   sel.addEventListener("change", () => { try { localStorage.setItem("kc-model", sel.value); } catch {} });
   $("askjur").innerHTML = $("fj").innerHTML;

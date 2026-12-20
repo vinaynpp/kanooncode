@@ -44,7 +44,11 @@ function hl(text, ws) {
 const VIEWS = ["find", "ask", "sec", "map", "sub", "about", "law"];
 function show(v) {
   for (const x of VIEWS) { $("v-" + x).classList.toggle("hidden", x !== v); const b = $("t-" + x); if (b) b.classList.toggle("on", x === v); }
+  document.body.dataset.view = v;
+  const on = $("t-" + v);
+  if (MOBILE.matches) { if (on) on.scrollIntoView({block: "nearest", inline: "center"}); else document.querySelector("nav.tabs .wrap").scrollLeft = 0; }
 }
+const MOBILE = matchMedia("(max-width: 700px)");
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith("law-")) { const i = C.byHash[h.split("--")[0]]; if (i != null) return openLaw(i, h.split("--")[1]); }
@@ -55,6 +59,7 @@ function route() {
 for (const [b, h] of [["find", ""], ["ask", "ask"], ["sec", "sections"], ["map", "old-to-new"], ["sub", "rules"], ["about", "about"]])
   $("t-" + b).addEventListener("click", () => { if (location.hash.slice(1) === h) route(); else location.hash = h; });
 addEventListener("hashchange", route);
+MOBILE.addEventListener("change", () => { const d = $("tocd"); if (d) d.open = !MOBILE.matches; });
 
 // ---------- find laws ----------
 function opts(sel, first, items) { sel.innerHTML = `<option value="">${esc(first)}</option>` + items.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); }
@@ -133,7 +138,7 @@ async function openLaw(i, anchor) {
   const relHtml = rel.length ? `<details class="box"><summary><b>Rules, notifications and amendments (${rel.length})</b></summary><ul>${rel.map(r => `<li><a href="${esc(r[3])}">${esc(r[1])}</a> <span class="meta">${esc(r[0])}${r[2] ? " · " + esc(r[2]) : ""}</span></li>`).join("")}</ul></details>` : "";
   const docs = (L.docs || []).map(d => `<a class="chip" href="${esc(d[2])}">${esc(LANG[d[1]] || d[1] || "?")} PDF</a>`).join("");
   el.innerHTML = `<div class="reader">
-   <aside class="toc">${toc || '<span class="meta">This law has no section records yet, so its full text is shown.</span>'}</aside>
+   <aside class="toc">${toc ? `<details id="tocd"${MOBILE.matches ? "" : " open"}><summary>Sections (${secList.length})<span aria-hidden="true">▾</span></summary><div class="toclist">${toc}</div></details>` : '<span class="meta">This law has no section records yet, so its full text is shown.</span>'}</aside>
    <article>
     <div class="lawhead"><div class="meta">${esc(jurName(x.jur))} · ${esc(TYPE[x.type] || x.type)} ${esc(x.num || "")} of ${esc(x.year || "?")} · <code>${esc(x.id)}</code></div>
      <h2>${esc(x.title)}</h2>
@@ -175,6 +180,8 @@ async function openLaw(i, anchor) {
   let ft; $("infind").addEventListener("input", () => { clearTimeout(ft); ft = setTimeout(draw, 300); });
   $("tr").addEventListener("click", () => translate($("trl").value));
   draw();
+  const tocd = $("tocd");
+  if (tocd) tocd.querySelector(".toclist").addEventListener("click", e => { if (e.target.closest("a") && MOBILE.matches) tocd.open = false; });
   if (anchor) document.getElementById(lawHash(x.id) + "--" + anchor)?.scrollIntoView(); else scrollTo({top: 0});
 }
 
