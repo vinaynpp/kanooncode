@@ -84,6 +84,15 @@ nav.tabs .brand{display:none;scroll-snap-align:start;font:700 17px/44px "Space G
 footer.site{border-top:1px solid var(--line);margin-top:40px;padding-block:18px calc(18px + env(safe-area-inset-bottom))}
 footer.site .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:14px}
 .stbox{border-left:4px solid var(--line);padding-left:12px}
+.upc{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}
+.upc button{all:unset;cursor:pointer;background:var(--card);border-radius:12px;padding:12px 14px;border:1px solid transparent}
+.upc button:hover,.upc button:focus-visible,.upc button.on{border-color:var(--line)}
+.upc b{display:block;font-size:24px}.upc span{font-size:14px}
+.tl{list-style:none;padding-left:0;margin:6px 0}.tl li{padding:4px 0 4px 18px;position:relative}
+.tl li::before{content:"";position:absolute;left:3px;top:12px;width:8px;height:8px;border-radius:50%;background:var(--line)}
+.tl li.done::before{background:#19a463}
+.chip.y{background:#fff1c2;border-color:transparent;color:#5c4400}
+@media(prefers-color-scheme:dark){.chip.y{background:#3a2f0a;color:#ffd970}}
 .stbox.r{border-left-color:#c0392b}.stbox.o,.stbox.p{border-left-color:#e0a100}.stbox.c{border-left-color:#19a463}
 .chip.r{background:#fde2df;border-color:transparent;color:#7a1a10}
 @media(prefers-color-scheme:dark){.chip.r{background:#3a1512;color:#ffb4a8}}
@@ -165,6 +174,7 @@ details.foot{margin-top:10px}
 <nav class="tabs"><div class="wrap">
  <a class="brand" href="#">Kanoon Code</a>
  <button id="t-find" class="on">Find laws</button>
+ <button id="t-bills">Bills and upcoming</button>
  <button id="t-ask">Ask AI</button>
  <button id="t-sec">Search sections</button>
  <button id="t-map">Old law to new law</button>
@@ -225,6 +235,20 @@ details.foot{margin-top:10px}
   <div class="pager" id="subpager"></div>
  </section>
 
+ <section id="v-bills" class="hidden">
+  <div style="max-width:90ch;margin:20px 0 4px">
+   <h2 style="font-size:28px">Bills and upcoming laws</h2>
+   <p class="meta">Every bill introduced in Parliament since 1952, from the bill lists of the Lok Sabha and the Rajya Sabha on <a href="https://sansad.in">sansad.in</a> (Government). Each bill links to its official PDFs. Bills passed into law link to their Act.</p>
+  </div>
+  <div class="upc" id="upc"></div>
+  <form class="searchrow" id="f-bills"><input id="qb" type="search" placeholder="Search bills by title, ministry or member" aria-label="Search bills"><button>Search</button></form>
+  <div class="filters"><select id="bs" aria-label="Status"></select><select id="bh" aria-label="House"><option value="">Both Houses</option><option value="LS">Lok Sabha</option><option value="RS">Rajya Sabha</option></select><select id="bt" aria-label="Type"><option value="">Government and private members' bills</option><option value="G">Government bills</option><option value="P">Private members' bills</option></select><select id="bo" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="az">A to Z</option></select></div>
+  <div class="meta" id="billcount"></div>
+  <ul class="res" id="billres"></ul>
+  <div class="pager" id="billpager"></div>
+  <p class="meta" id="billsrc"></p>
+ </section>
+
  <section id="v-law" class="hidden"></section>
 
  <section id="v-cite" class="hidden">
@@ -250,6 +274,7 @@ details.foot{margin-top:10px}
    <p><b>Languages.</b> English is the authoritative text of Acts under Article 348 of the Constitution unless a state law says otherwise. Official Hindi, Tamil and other translations are shown where India Code has them. Hindi PDFs on India Code use old fonts that copy as garbled text, so Hindi shown here was read again with free OCR (Tesseract) and may contain recognition errors. The Translate button uses your browser's built-in, on-device translator where available; that text is a machine translation, not an official one.</p>
    <p><b>Sectors.</b> Taken from India Code's own subject keywords where present, otherwise inferred from the administering ministry.</p>
    <p><b>Ask AI.</b> Every section was turned into a numeric fingerprint with the open bge-small-en-v1.5 model, and those fingerprints ship with this site (about 85 MB, downloaded once). Your question gets the same treatment in your browser, the closest sections are picked, and an open model you choose (Qwen, Llama or Gemma through WebLLM, or Chrome's built-in model) writes an answer from them. The models come from Hugging Face and the MLC project's servers, not from this site. Nothing is sent to any server of ours.</p>
+   <p><b>Bills.</b> From the Lok Sabha and Rajya Sabha bill lists on <a href="https://sansad.in">sansad.in</a> (Government). Each House lists the bills introduced in it. Where sansad.in shows an assent date but still lists a bill as passed or pending, the bill is shown as assented and the page says so. The Act a bill amends is matched by its title and may be wrong; check the bill's text.</p>
    <p><b>Old to new criminal law.</b> From the BPR&amp;D correspondence tables (Ministry of Home Affairs).</p>
    <p><b>Not legal advice.</b> Always check the current text on India Code and the e-Gazette before relying on it.</p>
    <div class="meta" id="gen"></div>
@@ -260,6 +285,7 @@ details.foot{margin-top:10px}
  <a href="#citations">Citations</a>
  <a href="#about">About the data</a>
  <a href="https://indiacode.gov.in">India Code (official source)</a>
+ <a href="https://sansad.in">sansad.in (bills)</a>
  <span class="meta">Not legal advice. Check the official text before relying on it.</span>
 </div></footer>
 <script src="app.js"></script>

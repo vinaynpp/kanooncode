@@ -20,6 +20,10 @@ for fn in sorted(glob.glob('web/data/text/*.json')):
         for s in L.get('sec') or []:
             if s[4]: put('Government (India Code)', lid, '', f"section {s[0]}", s[4])
         for rl in L.get('rel') or []: put('Government (India Code)', lid, '', f"{rl[0]}: {rl[1]}", rl[3])
+B = json.load(open('web/data/bills.json')); BF = {k: i for i, k in enumerate(B['f'])}
+for h, u in B['pages'].items(): put('Government (sansad.in, Parliament of India)', '', '', f'{h} bills list', u)
+for b in B['rows']:
+    for lab, u in b[BF['files']]: put('Government (sansad.in, Parliament of India)', b[BF['id']], b[BF['title']], f'bill PDF: {lab}', u)
 for u in M['source']['urls']: put('Government (BPR&D, Ministry of Home Affairs)', '', '', 'old to new criminal law table', u)
 for kind, what, u in [('Government', 'Constitution of India, Articles 123 and 213', 'https://indiacode.gov.in/handle/123456789/492360'),
                       ('Non-government (Hugging Face)', 'search model', 'https://huggingface.co/Xenova/bge-small-en-v1.5'),

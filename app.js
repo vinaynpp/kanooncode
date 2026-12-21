@@ -114,7 +114,7 @@ function legal(text, ws, pdf) {
 }
 
 // ---------- views ----------
-const VIEWS = ["find", "ask", "sec", "map", "sub", "about", "law", "cite"];
+const VIEWS = ["find", "bills", "ask", "sec", "map", "sub", "about", "law", "cite"];
 function show(v) {
   for (const x of VIEWS) { $("v-" + x).classList.toggle("hidden", x !== v); const b = $("t-" + x); if (b) b.classList.toggle("on", x === v); }
   document.body.dataset.view = v;
@@ -125,12 +125,13 @@ const MOBILE = matchMedia("(max-width: 700px)");
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith("law-")) { const i = C.byHash[h.split("--")[0]]; if (i != null) return openLaw(i, h.split("--")[1]); }
-  const v = {ask:"ask", sections:"sec", "old-to-new":"map", rules:"sub", about:"about", citations:"cite"}[h] || "find";
+  if (h.startsWith("bill-")) return openBill(h);
+  const v = {ask:"ask", sections:"sec", "old-to-new":"map", rules:"sub", about:"about", citations:"cite", bills:"bills"}[h] || "find";
   show(v);
-  if (v === "ask") loadAsk(); if (v === "map") loadMap(); if (v === "sub") loadSub(); if (v === "sec") loadHeads(); if (v === "cite") loadCite();
+  if (v === "ask") loadAsk(); if (v === "map") loadMap(); if (v === "sub") loadSub(); if (v === "sec") loadHeads(); if (v === "cite") loadCite(); if (v === "bills") loadBills();
   if (v !== "find" && v !== "law") scrollTo({top: 0});
 }
-for (const [b, h] of [["find", ""], ["ask", "ask"], ["sec", "sections"], ["map", "old-to-new"], ["sub", "rules"], ["about", "about"]])
+for (const [b, h] of [["find", ""], ["bills", "bills"], ["ask", "ask"], ["sec", "sections"], ["map", "old-to-new"], ["sub", "rules"], ["about", "about"]])
   $("t-" + b).addEventListener("click", () => { if (location.hash.slice(1) === h) route(); else location.hash = h; });
 addEventListener("hashchange", route);
 MOBILE.addEventListener("change", () => { const d = $("tocd"); if (d) d.open = !MOBILE.matches; });
@@ -219,8 +220,10 @@ function openStub(x, H) {
    <h2 style="font-size:clamp(26px,4vw,38px)">${esc(x.title)}</h2>
    <div>${stChip(x)}</div>
    ${statusBox(x, H)}
+   ${x.jur === "central" ? '<div id="lawbills"></div>' : ""}
    <p>India Code does not carry this law's text. It is listed here because a law on India Code repealed it, and the source above is where that repeal is recorded.</p>
    <p class="meta">Where to look for the original text: the <a href="https://egazette.gov.in">e-Gazette of India</a> (Government) for laws from 1922 on, the <a href="https://www.abhilekh-patal.in">National Archives of India, Abhilekh Patal</a> (Government) for older laws, and the state gazette for state laws.</p></div>`;
+  if (x.jur === "central") lawBills(x);
   scrollTo({top: 0});
 }
 async function openLaw(i, anchor) {
@@ -251,6 +254,7 @@ async function openLaw(i, anchor) {
      <div>${stChip(x)}${x.sectors.map(k => `<span class="chip">${esc(C.sectors[k])}</span>`).join("")}</div>
     </div>
     ${statusBox(x, H)}
+    ${x.jur === "central" ? '<div id="lawbills"></div>' : ""}
     <div class="box"><div class="meta">Enacted ${esc(L.dates?.enacted || "?")} · In force ${esc(L.dates?.in_force || "?")} · Text as on ${esc(L.dates?.as_on || "?")} · ${esc(x.ministry || "")}</div>
      <div>Source (Government of India): <a href="${esc(x.url)}">India Code page</a> ${docs}</div>
      ${flags ? `<ul class="warn meta">${flags}</ul>` : ""}</div>
@@ -296,9 +300,119 @@ async function openLaw(i, anchor) {
     body.querySelectorAll("details.secd").forEach(d => d.open = !collapsed);
   });
   draw();
+  if (x.jur === "central") lawBills(x);
   const tocd = $("tocd");
   if (tocd) tocd.querySelector(".toclist").addEventListener("click", e => { if (e.target.closest("a") && MOBILE.matches) tocd.open = false; });
   if (anchor) document.getElementById(lawHash(x.id) + "--" + anchor)?.scrollIntoView(); else scrollTo({top: 0});
+}
+
+// ---------- bills (sansad.in) ----------
+let B = null, BF = {}, billsReady = null, billPage = 0, billList = [];
+const HOUSE = {LS: "Lok Sabha", RS: "Rajya Sabha"};
+const BTYPE = {G: "Government bill", P: "Private member's bill"};
+const BST_CLASS = {as: "g", pe: "y", pd: "y", pa: "y", la: "r", ng: "r", wd: "", rm: "", rp: "r", ns: ""};
+const UPC = ["pe", "pd", "pa"];
+const brow = i => { const r = B.rows[i]; const o = {i}; B.f.forEach((k, j) => o[k] = r[j]); return o; };
+const billHash = id => "bill-" + id.replace(/^\/in\/central\/bill\//, "").replace(/[^a-zA-Z0-9]+/g, "-");
+const fmtD = d => { if (!d) return ""; const [y, m, dd] = d.split("-"); return new Date(Date.UTC(+y, +m - 1, +dd)).toLocaleDateString("en-IN", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"}); };
+const tcase = t => /[a-z]/.test(t) ? t : t.toLowerCase().replace(/(^|[\s(“"'-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Of|And|The|In|For|On|To|By|With)\b/g, (m, w, o) => o ? w.toLowerCase() : w);
+const billSrc = x => B.pages[x.house];
+const isNewAct = x => x.st === "as" && !x.linked && x.d[5] && x.d[5] >= B.newSince;
+function loadBills() {
+  if (!billsReady) billsReady = (async () => {
+    $("billcount").textContent = "Loading the bill lists…";
+    B = await getJSON("data/bills.json.gz", n => $("billcount").textContent = `Loading the bill lists… ${mb(n)}`);
+    B.f.forEach((k, j) => BF[k] = j);
+    B.byId = {}; B.byHash = {}; B.byAct = {};
+    B.rows.forEach((r, i) => { B.byId[r[BF.id]] = i; B.byHash[billHash(r[BF.id])] = i; for (const k of [r[BF.act], r[BF.amends]]) if (k) (B.byAct[k] ||= []).push(i); });
+    B.ntitle = B.rows.map(r => norm([r[BF.title], r[BF.ministry], r[BF.by], r[BF.cat], r[BF.year], HOUSE[r[BF.house]]].join(" ")));
+    const y = new Date(); y.setFullYear(y.getFullYear() - 2); B.newSince = y.toISOString().slice(0, 10);
+    const cnt = {}; let fresh = 0; for (let i = 0; i < B.rows.length; i++) { const x = brow(i); cnt[x.st] = (cnt[x.st] || 0) + 1; if (isNewAct(x)) fresh++; }
+    opts($("bs"), "All statuses", [["up", "In Parliament now (pending or awaiting assent)"], ["new", "New Acts not yet on India Code"], ...Object.entries(B.status).map(([k, v]) => [k, `${v} (${(cnt[k] || 0).toLocaleString("en-IN")})`])]);
+    $("bs").value = "up";
+    const nIF = C.rows.filter(r => r[F.st] === "n").length;
+    const cards = [["pe", (cnt.pe || 0) + (cnt.pd || 0), "bills pending in Parliament"], ["pa", cnt.pa || 0, "passed, assent not yet shown"], ["new", fresh, "new Acts not yet on India Code (last two years)"], ["nif", nIF, "Acts passed but not yet in force (India Code)"], ["all", B.rows.length, "bills since 1952"]];
+    $("upc").innerHTML = cards.map(([k, n, t]) => `<button type="button" data-k="${k}"><b>${n.toLocaleString("en-IN")}</b><span>${esc(t)}</span></button>`).join("");
+    $("upc").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      const k = b.dataset.k;
+      if (k === "nif") { $("fr").value = "n"; location.hash = ""; show("find"); runFind(); return; }
+      $("bs").value = {pe: "up", all: ""}[k] ?? k; $("qb").value = ""; runBills();
+    }));
+    $("billsrc").innerHTML = `Source (Government): <a href="${esc(B.pages.LS)}">Lok Sabha bills</a> and <a href="${esc(B.pages.RS)}">Rajya Sabha bills</a> on sansad.in, retrieved ${esc(B.retrieved)}. Acts not yet in force come from India Code's “Acts not enforced” list.`;
+    for (const id of ["bs", "bh", "bt", "bo"]) $(id).addEventListener("change", runBills);
+    $("f-bills").addEventListener("submit", e => { e.preventDefault(); runBills(); });
+    runBills();
+  })().catch(e => { $("billcount").textContent = "Could not load the bill lists: " + e.message; billsReady = null; });
+  return billsReady;
+}
+function runBills() {
+  const ws = words($("qb").value), st = $("bs").value, h = $("bh").value, t = $("bt").value, o = $("bo").value, out = [];
+  for (let i = 0; i < B.rows.length; i++) {
+    const r = B.rows[i];
+    if (st === "up" ? !UPC.includes(r[BF.st]) : st === "new" ? !isNewAct(brow(i)) : st && r[BF.st] !== st) continue;
+    if (h && r[BF.house] !== h) continue;
+    if (t && r[BF.type] !== t) continue;
+    if (ws.length && !ws.every(w => B.ntitle[i].includes(w))) continue;
+    out.push(i);
+  }
+  const key = i => B.rows[i][BF.d][0] || String(B.rows[i][BF.year]);
+  if (o === "old") out.sort((a, b) => key(a).localeCompare(key(b)));
+  else if (o === "az") out.sort((a, b) => B.rows[a][BF.title].localeCompare(B.rows[b][BF.title]));
+  else if (st === "up") out.sort((a, b) => (B.rows[a][BF.type] === "G" ? 0 : 1) - (B.rows[b][BF.type] === "G" ? 0 : 1) || key(b).localeCompare(key(a)));
+  // default order in the file is newest first
+  billList = out; billPage = 0; drawBills(ws);
+}
+function billChip(x) { return `<span class="chip ${BST_CLASS[x.st] || ""}">${esc(B.status[x.st])}</span>`; }
+function billItem(i, ws) {
+  const x = brow(i);
+  return `<li><a class="t" href="#${billHash(x.id)}">${hl(tcase(x.title), ws || [])}</a>
+   <div class="meta">${esc(HOUSE[x.house])} · Bill No. ${esc(x.num)} of ${esc(x.year)} · ${esc(BTYPE[x.type] || "Type not stated")}${x.d[0] ? " · introduced " + esc(fmtD(x.d[0])) : ""}${x.ministry ? " · " + esc(tcase(x.ministry)) : ""}${x.by ? " · " + esc(x.by) : ""}</div>
+   <div>${billChip(x)}${x.act ? (x.linked ? `<a class="chip g" href="#${lawHash(x.act)}">Act ${esc(x.act.split("/").pop())} of ${esc(x.act.split("/")[4])}</a>` : `<span class="chip">Act ${esc(x.act.split("/").pop())} of ${esc(x.act.split("/")[4])}</span>`) : ""}</div></li>`;
+}
+function drawBills(ws) {
+  ws = ws || words($("qb").value);
+  $("billcount").textContent = `${billList.length.toLocaleString("en-IN")} bills`;
+  $("billres").innerHTML = billList.slice(billPage * PAGE, billPage * PAGE + PAGE).map(i => billItem(i, ws)).join("");
+  pager($("billpager"), billPage, billList.length, p => { billPage = p; drawBills(); });
+}
+async function openBill(h) {
+  show("law"); const el = $("v-law");
+  el.innerHTML = `<div class="status" style="margin-top:24px">Loading the bill…</div>`;
+  try { await loadBills(); } catch {}
+  const i = B && B.byHash[h];
+  if (i == null) { el.innerHTML = `<p class="warn">Bill not found.</p>`; return; }
+  const x = brow(i), [dIn, dLS, dRS, dRef, dRep, dAs] = x.d, other = x.house === "LS" ? "RS" : "LS";
+  const E = esc;  // every data value in a step is escaped here; steps are HTML
+  const steps = [
+    [true, `Introduced in the ${HOUSE[x.house]}${dIn ? " on " + E(fmtD(dIn)) : ""}${x.by ? " by " + E(x.by) : ""}`],
+    dRef && [true, `Referred to a committee on ${E(fmtD(dRef))}`],
+    dRep && [true, `Committee report presented on ${E(fmtD(dRep))}`],
+    ...[[x.house, x.house === "LS" ? dLS : dRS], [other, other === "LS" ? dLS : dRS]].map(([hs, d]) => d ? [true, `Passed by the ${HOUSE[hs]} on ${E(fmtD(d))}`] : (UPC.includes(x.st) || x.st === "as") ? [false, `Not yet passed by the ${HOUSE[hs]} (no date on sansad.in)`] : null),
+    x.st === "as" ? [true, `Assent${dAs ? " on " + E(fmtD(dAs)) : ""}`] : UPC.includes(x.st) ? [false, "Assent: not yet shown"] : [true, E(B.status[x.st])],
+    x.act && [true, `Became Act ${E(x.act.split("/").pop())} of ${E(x.act.split("/")[4])}${x.linked ? ": " + lawLink(x.act) : " (this Act is not in India Code's main list)"}`],
+  ].filter(Boolean);
+  const docs = x.files.map(([lab, u]) => `<a class="chip" href="${esc(u)}">${esc(lab)} (PDF)</a>`).join("");
+  const note = x.sst && B.status[{Passed: "pa", Pending: "pe"}[x.sst]] && x.st === "as" ? `<div class="meta">sansad.in lists this bill as “${esc(x.sst)}” but also shows its assent date, so it is shown here as assented.</div>` : "";
+  el.innerHTML = `<div style="max-width:90ch;margin:24px 0 60px"><div class="meta">${esc(HOUSE[x.house])} · ${esc(BTYPE[x.type] || "Type not stated")} · Bill No. ${esc(x.num)} of ${esc(x.year)}${x.cat ? " · " + esc(x.cat) : ""}${x.ministry ? " · Ministry of " + esc(tcase(x.ministry)) : ""} · <code>${esc(x.id)}</code></div>
+   <h2 style="font-size:clamp(24px,4vw,36px)">${esc(tcase(x.title))}</h2>
+   <div>${billChip(x)}</div>
+   <div class="box stbox ${x.st === "as" ? "c" : UPC.includes(x.st) ? "o" : "r"}"><b>Stages</b><ul class="tl">${steps.map(([done, t]) => `<li class="${done ? "done" : ""}">${t}</li>`).join("")}</ul>${note}</div>
+   ${x.amends ? `<div class="box">Amends ${lawLink(x.amends)} <span class="meta">(matched by the bill's title, not checked by hand; the bill's text says exactly what it changes)</span></div>` : ""}
+   <div class="box"><b>Official documents</b><div>${docs || '<span class="meta">sansad.in has no PDF for this bill.</span>'}</div>
+    <div class="meta">Source (Government): <a href="${esc(billSrc(x))}">${esc(HOUSE[x.house])} bills list on sansad.in</a>, retrieved ${esc(B.retrieved)}.</div></div>
+   ${UPC.includes(x.st) ? `<p class="meta">A bill is not law until it is passed by both Houses, gets the President's assent and is brought into force. Check the bill's latest stage on sansad.in.</p>` : ""}</div>`;
+  scrollTo({top: 0});
+}
+async function lawBills(x) {
+  const box = $("lawbills"); if (!box) return;
+  try { await loadBills(); } catch { return; }
+  const list = (B.byAct[x.id] || []).map(brow).sort((a, b) => (b.d[0] || String(b.year)).localeCompare(a.d[0] || String(a.year)));
+  if (!list.length) { box.remove(); return; }
+  const made = list.filter(b => b.act === x.id), amd = list.filter(b => b.act !== x.id);
+  const li = b => `<li><a href="#${billHash(b.id)}">${esc(tcase(b.title))}</a> <span class="meta">${esc(HOUSE[b.house])}, ${esc(b.year)}</span> ${billChip(b)}</li>`;
+  box.innerHTML = `<details class="box"${made.length ? " open" : ""}><summary><b>In Parliament: ${made.length ? "the bill that made this law" + (amd.length ? " and " : "") : ""}${amd.length ? `${amd.length} bill${amd.length > 1 ? "s" : ""} to amend it` : ""}</b></summary>
+   ${made.length ? `<ul>${made.map(li).join("")}</ul>` : ""}${amd.length ? `<div class="meta">Amendment bills are matched by title and may include near misses.</div><ul>${amd.map(li).join("")}</ul>` : ""}
+   <div class="meta">Source (Government): bill lists of the <a href="${esc(B.pages.LS)}">Lok Sabha</a> and <a href="${esc(B.pages.RS)}">Rajya Sabha</a> on sansad.in.</div></details>`;
 }
 
 async function translate(to) {
@@ -330,6 +444,7 @@ const SOURCES = [
   ["India Code, Repeal Acts and Spent Acts collections", "Government", "4,651 repealed and spent central Acts back to 1834, with their PDFs and repeal notes", ["https://indiacode.gov.in/handle/123456789/487807"]],
   ["Maharashtra Police, Government of Maharashtra", "Government", "Text of the repealed Indian Penal Code, 1860 and Code of Criminal Procedure, 1973 (India Code no longer carries them)", ["https://www.mahapolice.gov.in/uploads/acts_rules/TheIndianPenalCode.pdf", "https://www.mahapolice.gov.in/uploads/acts_rules/TheCodeOfCriminalProcedure1973.pdf"]],
   ["Uttar Pradesh Police, Government of Uttar Pradesh", "Government", "Text of the repealed Indian Evidence Act, 1872", ["https://www.uppolice.gov.in/Site-Content/uploaded-content/pdf/ieact.pdf"]],
+  ["Lok Sabha and Rajya Sabha bill lists on sansad.in, Parliament of India", "Government", "Every bill since 1952: stages, dates, ministry, PDFs, and the Act it became", ["https://sansad.in/ls/legislation/bills", "https://sansad.in/rs/legislation/bills", "https://sansad.in/api_rs/legislation/getBills"]],
   ["e-Gazette of India", "Government", "Pointer for the original text of repealed laws", ["https://egazette.gov.in"]],
   ["National Archives of India, Abhilekh Patal", "Government", "Pointer for the text of pre-1947 laws", ["https://www.abhilekh-patal.in"]],
   ["Hugging Face", "Non-government", "AI models your browser downloads: bge-small-en-v1.5 (search) and the chat models you pick", ["https://huggingface.co/Xenova/bge-small-en-v1.5", "https://huggingface.co/BAAI/bge-small-en-v1.5", "https://huggingface.co/mlc-ai"]],
@@ -478,7 +593,7 @@ window.KC = { get C() { return C; }, get F() { return F; }, row, loadShard, lawH
   opts($("ft"), "All types", [...new Set(C.rows.map(r => r[F.type]))].map(t => [t, TYPE[t] || t]));
   opts($("fs"), "All sectors", C.sectors.map((s, i) => [i, s]).sort((a, b) => a[1].localeCompare(b[1])));
   const nsec = C.rows.reduce((a, r) => a + (r[F.nsec] || 0), 0);
-  $("stats").innerHTML = [[C.n_indiacode, "laws on India Code"], [C.rows.length - C.n_indiacode, "repealed laws traced"], [nsec, "sections"], [C.nsub, "rules, notifications and orders"], [jurs.length, "jurisdictions"]].filter(([n]) => n).map(([n, t]) => `<div><b>${Number(n).toLocaleString("en-IN")}</b><span>${t}</span></div>`).join("");
+  $("stats").innerHTML = [[C.n_indiacode, "laws on India Code"], [C.rows.length - C.n_indiacode, "repealed laws traced"], [C.n_bills, "bills in Parliament since 1952"], [nsec, "sections"], [C.nsub, "rules, notifications and orders"], [jurs.length, "jurisdictions"]].filter(([n]) => n).map(([n, t]) => `<div><b>${Number(n).toLocaleString("en-IN")}</b><span>${t}</span></div>`).join("");
   const top = Object.entries(byJ).sort((a, b) => b[1] - a[1]).slice(0, 12), max = top[0][1];
   $("jurbars").innerHTML = top.map(([j, n]) => `<div data-j="${esc(j)}" role="button" tabindex="0"><span>${esc(C.jur[j])}</span><i style="width:${(n / max * 100).toFixed(1)}%"></i><em>${n.toLocaleString("en-IN")}</em></div>`).join("");
   $("jurbars").querySelectorAll("div").forEach(d => { const go = () => { $("fj").value = d.dataset.j; if (location.hash) location.hash = ""; show("find"); runFind(); }; d.addEventListener("click", go); d.addEventListener("keydown", e => { if (e.key === "Enter") go(); }); });

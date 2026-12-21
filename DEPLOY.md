@@ -27,3 +27,9 @@ That is well inside the GitHub Pages limits of 1 GB per site and 100 MB per file
 - `data/vec/` holds the search index: one 384-number fingerprint per section from the open `bge-small-en-v1.5` model, stored as int8 (`vec-*.bin`), plus `meta.json` that maps each fingerprint to its law and section.
 - No AI model is stored in this repo. The search model (`Xenova/bge-small-en-v1.5`) and the chat models (WebLLM: Qwen, Llama, Gemma) download from Hugging Face in the visitor's browser on first use and are cached there. Chrome's built-in model is also offered.
 - Rebuild the index after a data refresh with `scripts/embed.py` (about 70 minutes on 4 CPU cores).
+
+## Bills (sansad.in)
+- `data/bills.json.gz` lists every bill introduced in Parliament since 1952, from the Lok Sabha and Rajya Sabha bill lists on sansad.in (Government).
+- Refresh: `scripts/harvest_bills.py` (saves the raw JSON pages to `raw/bills/`; delete them first to fetch fresh), then `scripts/bills_build.py`, then `scripts/citations_build.py`. Run them after `past_laws_build.py`.
+- The raw pages from each harvest are kept in `history/raw_sansad_bills_<date>.tar.gz`.
+- State legislature bills are not included yet: the state e-Vidhan (NeVA) bill pages redirect automated visitors to the NeVA home page.
