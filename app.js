@@ -113,6 +113,32 @@ function legal(text, ws, pdf) {
   return `<div class="legal">${html}</div>`;
 }
 
+// ---------- colour theme ----------
+// "system" follows the device setting (light when the browser cannot tell); "light" and "dark" are the reader's choice, kept in this browser.
+const THEME_ICON = {
+  system: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>',
+  light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>',
+  dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>',
+};
+const THEME_NAME = {system: "Auto", light: "Light", dark: "Dark"};
+const THEME_SAY = {system: "follows your system setting", light: "light", dark: "dark"};
+function getTheme() { try { const t = localStorage.getItem("kc-theme"); return t === "light" || t === "dark" ? t : "system"; } catch { return "system"; } }
+function setTheme(t) {
+  try { if (t === "system") localStorage.removeItem("kc-theme"); else localStorage.setItem("kc-theme", t); } catch {}
+  if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  // The browser bar colour: pinned to the chosen theme, or left to the system media queries.
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
+    if (!m.dataset.media) m.dataset.media = m.getAttribute("media") || "";
+    if (t === "system") m.setAttribute("media", m.dataset.media); else m.setAttribute("media", m.dataset.media.includes(t) ? "all" : "not all");
+  });
+  const b = $("theme"), sel = $("themesel");
+  if (b) { b.innerHTML = THEME_ICON[t] + `<span>${THEME_NAME[t]}</span>`; b.setAttribute("aria-label", `Colour theme: ${THEME_SAY[t]}. Change theme`); b.title = `Theme: ${THEME_SAY[t]}`; }
+  if (sel) sel.value = t;
+}
+$("theme")?.addEventListener("click", () => setTheme({system: "light", light: "dark", dark: "system"}[getTheme()]));
+$("themesel")?.addEventListener("change", e => setTheme(e.target.value));
+setTheme(getTheme());
+
 // ---------- views ----------
 const VIEWS = ["find", "bills", "ask", "sec", "map", "sub", "about", "law", "cite"];
 function show(v) {

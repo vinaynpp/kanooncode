@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#b8f5d0">
+<meta name="theme-color" content="#b8f5d0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<script>
+// Apply a saved theme before the page draws, so it never flashes. No saved choice = follow the system (light if unknown).
+try { const t = localStorage.getItem("kc-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -14,8 +19,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f2f2f2);--soft:light-dark(#5a5a5a,#a8a8a8);--line:light-dark(#e3e3e3,#262626);--mint:#b8f5d0;--field:light-dark(#b8f5d0,#0b0b0b);--fieldink:light-dark(#0b0b0b,#b8f5d0);--card:light-dark(#f6f6f6,#151515);--hi:light-dark(#d7fbe5,#11331f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#fff;--ink:#0b0b0b;--soft:#5a5a5a;--line:#e3e3e3;--mint:#b8f5d0;--field:#b8f5d0;--fieldink:#0b0b0b;--card:#f6f6f6;--hi:#d7fbe5;--ok:#19a463;--okink:#127a49;--amber:#e0a100;--amberink:#9a6a00;--red:#c0392b;--ybg:#fff1c2;--yink:#5c4400;--rbg:#fde2df;--rink:#7a1a10}
+/* Theme: follows the system setting unless the reader picks one. If the browser cannot report the system setting, light is used. */
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b0b0b;--ink:#f2f2f2;--soft:#a8a8a8;--line:#262626;--field:#0b0b0b;--fieldink:#b8f5d0;--card:#151515;--hi:#11331f;--okink:#5fd69a;--amberink:#f0c24b;--red:#ff7b6b;--ybg:#3a2f0a;--yink:#ffd970;--rbg:#3a1512;--rink:#ffb4a8}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b0b0b;--ink:#f2f2f2;--soft:#a8a8a8;--line:#262626;--field:#0b0b0b;--fieldink:#b8f5d0;--card:#151515;--hi:#11331f;--okink:#5fd69a;--amberink:#f0c24b;--red:#ff7b6b;--ybg:#3a2f0a;--yink:#ffd970;--rbg:#3a1512;--rink:#ffb4a8}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans Devanagari","Noto Sans Tamil",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
@@ -24,7 +31,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:
 button,input,select{font:inherit;font-size:16px;color:inherit}
 button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);border-radius:999px;cursor:pointer}
 button.on,button:hover{background:var(--ink);color:var(--bg)}
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #19a463;outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
 input,select{min-height:44px;border:1.5px solid var(--ink);border-radius:10px;padding:0 12px;background:var(--bg)}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
 header.top{background:var(--field);color:var(--fieldink)}
@@ -41,6 +48,8 @@ header.top p{margin:.6em 0 0;max-width:60ch}
 nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 nav.tabs .wrap{display:flex;gap:8px;padding-block:10px;overflow-x:auto}
 nav.tabs button{flex:none}
+nav.tabs #theme{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+nav.tabs #theme svg{width:18px;height:18px}
 .searchrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:20px 0 12px}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .filters select{max-width:100%}
@@ -65,7 +74,7 @@ mark{background:var(--hi);color:inherit}
 .txt{white-space:pre-wrap}
 .lang{font-size:12px;color:var(--soft);margin-bottom:4px;text-transform:none}
 .foot{font-size:14px;color:var(--soft);white-space:pre-wrap;margin-top:8px}
-.warn{border-left:4px solid #e0a100;padding-left:10px}
+.warn{border-left:4px solid var(--amber);padding-left:10px}
 .tool{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .status{font-size:14px;color:var(--soft);min-height:1.5em}
 table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
@@ -90,21 +99,19 @@ footer.site .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;fo
 .upc b{display:block;font-size:24px}.upc span{font-size:14px}
 .tl{list-style:none;padding-left:0;margin:6px 0}.tl li{padding:4px 0 4px 18px;position:relative}
 .tl li::before{content:"";position:absolute;left:3px;top:12px;width:8px;height:8px;border-radius:50%;background:var(--line)}
-.tl li.done::before{background:#19a463}
-.chip.y{background:#fff1c2;border-color:transparent;color:#5c4400}
-@media(prefers-color-scheme:dark){.chip.y{background:#3a2f0a;color:#ffd970}}
-.stbox.r{border-left-color:#c0392b}.stbox.o,.stbox.p{border-left-color:#e0a100}.stbox.c{border-left-color:#19a463}
-.chip.r{background:#fde2df;border-color:transparent;color:#7a1a10}
-@media(prefers-color-scheme:dark){.chip.r{background:#3a1512;color:#ffb4a8}}
+.tl li.done::before{background:var(--ok)}
+.chip.y{background:var(--ybg);border-color:transparent;color:var(--yink)}
+.stbox.r{border-left-color:var(--red)}.stbox.o,.stbox.p{border-left-color:var(--amber)}.stbox.c{border-left-color:var(--ok)}
+.chip.r{background:var(--rbg);border-color:transparent;color:var(--rink)}
 .src{font-size:13px;color:var(--soft)}
-.kind-g{color:#127a49;font-weight:600}.kind-n{color:#9a6a00;font-weight:600}
+.kind-g{color:var(--okink);font-weight:600}.kind-n{color:var(--amberink);font-weight:600}
 .legal{white-space:normal;max-width:82ch}
 .lp{margin-left:calc(var(--d,0) * 1.6em);padding:3px 0}
 .lp:not([style*="--d:0"]){border-left:2px solid var(--line);padding-left:10px}
 .lp.item{display:grid;grid-template-columns:minmax(2.4em,auto) minmax(0,1fr);column-gap:.4em}
 .lp .mk{font-weight:600;color:var(--soft);font-variant-numeric:tabular-nums}
 .lp.k-num{margin-top:10px}.legal>.lp.k-num:first-child{margin-top:0}
-.lp.prov{border-left:3px solid #19a463;padding-left:10px;margin-block:6px}
+.lp.prov{border-left:3px solid var(--ok);padding-left:10px;margin-block:6px}
 .lp.expl{background:var(--card);border-radius:8px;padding:8px 12px;margin-block:8px;border-left:0}
 .lp.shead{font-weight:600;margin-top:14px}
 details.illus{border:1px dashed var(--line);border-radius:8px;padding:4px 12px;margin-block:8px}
@@ -180,6 +187,7 @@ details.foot{margin-top:10px}
  <button id="t-map">Old law to new law</button>
  <button id="t-sub">Rules and notifications</button>
  <button id="t-about">About the data</button>
+ <button id="theme" type="button" aria-label="Colour theme: follows your system setting" title="Colour theme"></button>
 </div></nav>
 
 <main class="wrap">
@@ -284,6 +292,7 @@ details.foot{margin-top:10px}
 <footer class="site"><div class="wrap">
  <a href="#citations">Citations</a>
  <a href="#about">About the data</a>
+ <label class="meta" style="color:inherit">Theme <select id="themesel" aria-label="Colour theme"><option value="system">Same as my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
  <a href="https://indiacode.gov.in">India Code (official source)</a>
  <a href="https://sansad.in">sansad.in (bills)</a>
  <span class="meta">Not legal advice. Check the official text before relying on it.</span>
