@@ -114,7 +114,7 @@ function legal(text, ws, pdf) {
 }
 
 // ---------- views ----------
-const VIEWS = ["find", "ask", "sec", "map", "sub", "about", "law"];
+const VIEWS = ["find", "ask", "sec", "map", "sub", "about", "law", "cite"];
 function show(v) {
   for (const x of VIEWS) { $("v-" + x).classList.toggle("hidden", x !== v); const b = $("t-" + x); if (b) b.classList.toggle("on", x === v); }
   document.body.dataset.view = v;
@@ -125,9 +125,10 @@ const MOBILE = matchMedia("(max-width: 700px)");
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith("law-")) { const i = C.byHash[h.split("--")[0]]; if (i != null) return openLaw(i, h.split("--")[1]); }
-  const v = {ask:"ask", sections:"sec", "old-to-new":"map", rules:"sub", about:"about"}[h] || "find";
+  const v = {ask:"ask", sections:"sec", "old-to-new":"map", rules:"sub", about:"about", citations:"cite"}[h] || "find";
   show(v);
-  if (v === "ask") loadAsk(); if (v === "map") loadMap(); if (v === "sub") loadSub(); if (v === "sec") loadHeads();
+  if (v === "ask") loadAsk(); if (v === "map") loadMap(); if (v === "sub") loadSub(); if (v === "sec") loadHeads(); if (v === "cite") loadCite();
+  if (v !== "find" && v !== "law") scrollTo({top: 0});
 }
 for (const [b, h] of [["find", ""], ["ask", "ask"], ["sec", "sections"], ["map", "old-to-new"], ["sub", "rules"], ["about", "about"]])
   $("t-" + b).addEventListener("click", () => { if (location.hash.slice(1) === h) route(); else location.hash = h; });
@@ -144,7 +145,7 @@ function runFind() {
     if (j && x[F.jur] !== j) continue;
     if (t && x[F.type] !== t) continue;
     if (s && !x[F.sectors].includes(+s)) continue;
-    if (r && String(+x[F.repealed]) !== r) continue;
+    if (r && x[F.st] !== r) continue;
     let score = 0;
     if (ws.length) {
       const title = C.ntitle[i], extra = C.nextra[i];
@@ -171,8 +172,8 @@ function lawItem(i, ws) {
   const x = row(i);
   const secs = x.sectors.map(k => `<span class="chip">${esc(C.sectors[k])}</span>`).join("");
   return `<li><a class="t" href="#${lawHash(x.id)}">${hl(x.title, ws || [])}</a>
-   <div class="meta">${esc(jurName(x.jur))} · ${esc(TYPE[x.type] || x.type)} ${esc(x.num || "")} of ${esc(x.year || "?")}${x.repealed ? " · <b>Repealed</b>" : ""} · ${x.nsec ? esc(x.nsec) + " sections" : "full text"} · ${x.langs.map(l => esc(LANG[l] || l)).join(", ")}</div>
-   <div>${secs}<span class="chip">${esc(x.ministry || "")}</span></div></li>`;
+   <div class="meta">${esc(jurName(x.jur))} · ${esc(TYPE[x.type] || x.type)} ${esc(x.num || "")} of ${esc(x.year || "?")}${x.st !== "c" ? " · <b>" + esc(C.status[x.st]) + "</b>" : ""} · ${x.shard ? (x.nsec ? esc(x.nsec) + " sections" : "full text") : "text not on India Code"}${x.langs.length ? " · " + x.langs.map(l => esc(LANG[l] || l)).join(", ") : ""}</div>
+   <div>${secs}${x.ministry ? `<span class="chip">${esc(x.ministry)}</span>` : ""}</div></li>`;
 }
 function pager(el, page, total, go) {
   const n = Math.ceil(total / PAGE);
@@ -193,8 +194,39 @@ async function loadShard(name, status) {
   if (!shards[name]) shards[name] = getJSON(`data/text/${name}.json.gz`, status);
   return shards[name];
 }
+// ---------- status and history ----------
+let hist = null;
+async function loadHist() { if (!hist) hist = await getJSON("data/history.json.gz"); return hist; }
+const ST_CLASS = {r: "r", p: "", o: "", n: "", c: "g", u: ""};
+const stChip = x => `<a class="chip ${ST_CLASS[x.st] || ""}" href="${esc(x.stsrc || x.url)}" title="Source for this status">${esc(C.status[x.st] || "Status not stated")}</a>`;
+const SRC = (url, label) => url ? ` <a class="src" href="${esc(url)}">${esc(label || "source")}</a>` : "";
+function lawLink(id, title) { const i = C.byId[id]; return i != null ? `<a href="#${lawHash(id)}">${esc(row(i).title)}</a>` : esc(title || id); }
+function statusBox(x, H) {
+  const ev = (H && H.ev) || [], j = jurName;
+  const why = {
+    c: `India Code lists this law as not repealed, and no repeal of it was found in the text of any other law on India Code (checked ${esc(C.history_checked)}).${SRC(x.url, "India Code page")}`,
+    u: `India Code gives no repeal status for this law, and no repeal of it was found in the text of any other law on India Code (checked ${esc(C.history_checked)}).${SRC(x.url, "India Code page")}`,
+    o: `An ordinance stops operating six weeks after the legislature next meets unless it is passed as an Act, under Article 123(2) of the Constitution (Article 213(2) for state ordinances).${SRC(x.stsrc, "Constitution of India on India Code")}`,
+    n: `India Code lists this Act under "Acts not enforced": it has been passed but not yet brought into force.${SRC(x.url, "India Code page")}`,
+  }[x.st] || "";
+  const evHtml = ev.map(([t, by, byT, src, how, text, inJ]) => `<li>${t === "repealed" ? "Repealed by" : `Repealed in ${esc(j(inJ))} by`} ${lawLink(by, byT)}, ${esc(how)}.${SRC(src, "Source on India Code")}${text ? `<div class="meta">“${esc(text.length > 300 ? text.slice(0, 300) + "…" : text)}”</div>` : ""}</li>`).join("");
+  const reps = (H && H.repeals) || [];
+  const repHtml = reps.length ? `<details class="box"><summary><b>This law repealed ${reps.length} other law${reps.length > 1 ? "s" : ""}</b></summary><ul>${reps.map(([id, t, ty, inJ]) => `<li>${lawLink(id, t)}${ty !== "repealed" ? ` <span class="meta">(in ${esc(j(inJ))} only)</span>` : ""}</li>`).join("")}</ul></details>` : "";
+  return `<div class="box stbox ${esc(x.st)}"><div><b>Status: ${esc(C.status[x.st])}</b></div>${why ? `<div class="meta">${why}</div>` : ""}${evHtml ? `<ul>${evHtml}</ul>` : ""}<div class="meta">Repeals were found automatically in India Code texts and may contain errors. Check the cited source.</div></div>${repHtml}`;
+}
+function openStub(x, H) {
+  $("v-law").innerHTML = `<div style="max-width:90ch;margin:24px 0 60px"><div class="meta">${esc(jurName(x.jur))} · ${esc(TYPE[x.type] || x.type)} ${esc(x.num || "")} of ${esc(x.year || "?")} · <code>${esc(x.id)}</code></div>
+   <h2 style="font-size:clamp(26px,4vw,38px)">${esc(x.title)}</h2>
+   <div>${stChip(x)}</div>
+   ${statusBox(x, H)}
+   <p>India Code does not carry this law's text because it was repealed. It is listed here because a law on India Code repealed it, and the source above is where that repeal is recorded.</p>
+   <p class="meta">Where to look for the original text: the <a href="https://egazette.gov.in">e-Gazette of India</a> (Government) for laws from 1922 on, the <a href="https://www.abhilekh-patal.in">National Archives of India, Abhilekh Patal</a> (Government) for older laws, and the state gazette for state laws.</p></div>`;
+  scrollTo({top: 0});
+}
 async function openLaw(i, anchor) {
   const x = row(i), el = $("v-law"); show("law");
+  let H = null; try { H = (await loadHist())[x.id]; } catch {}
+  if (!x.shard) return openStub(x, H);
   el.innerHTML = `<div class="status" style="margin-top:24px">Loading ${esc(x.title)}…</div>`;
   let L;
   try { L = (await loadShard(x.shard, n => { const s = el.querySelector(".status"); if (s) s.textContent = `Loading ${x.title}… ${mb(n)}`; }))[x.id]; }
@@ -216,8 +248,9 @@ async function openLaw(i, anchor) {
     <div class="lawhead"><div class="meta">${esc(jurName(x.jur))} · ${esc(TYPE[x.type] || x.type)} ${esc(x.num || "")} of ${esc(x.year || "?")} · <code>${esc(x.id)}</code></div>
      <h2>${esc(x.title)}</h2>
      ${L.lt ? `<p>${esc(L.lt)}</p>` : ""}
-     <div>${x.repealed ? '<span class="chip"><b>Repealed</b></span>' : '<span class="chip g">In force</span>'}${x.sectors.map(k => `<span class="chip">${esc(C.sectors[k])}</span>`).join("")}</div>
+     <div>${stChip(x)}${x.sectors.map(k => `<span class="chip">${esc(C.sectors[k])}</span>`).join("")}</div>
     </div>
+    ${statusBox(x, H)}
     <div class="box"><div class="meta">Enacted ${esc(L.dates?.enacted || "?")} · In force ${esc(L.dates?.in_force || "?")} · Text as on ${esc(L.dates?.as_on || "?")} · ${esc(x.ministry || "")}</div>
      <div>Source (Government of India): <a href="${esc(x.url)}">India Code page</a> ${docs}</div>
      ${flags ? `<ul class="warn meta">${flags}</ul>` : ""}</div>
@@ -228,6 +261,7 @@ async function openLaw(i, anchor) {
      ${secList.length > 1 ? `<button type="button" id="collapse">${collapsed ? "Expand all sections" : "Collapse all sections"}</button>` : ""}
      <span class="status" id="trs"></span>
     </div>
+    ${mapKey && mapping?.source ? `<div class="meta">Links from these sections to the old law (“Replaces”) come from the ${esc(mapping.source.publisher)} (Government):${(mapping.source.urls || []).filter(u => u.toLowerCase().includes({ipc_bns: "bns_to_ipc", crpc_bnss: "bnss_to_crpc", iea_bsa: "bsa"}[mapKey])).map(u => SRC(u, "correspondence table (PDF)")).join("")}</div>` : ""}
     ${relHtml}
     ${L.pre?.en ? `<div class="sec"><h3>Preamble</h3><div class="txt">${esc(L.pre.en)}</div></div>` : ""}
     <div id="body"></div>
@@ -286,6 +320,43 @@ async function translate(to) {
       s.textContent = `Translated ${++n} of ${nodes.length}`;
     }
   } catch (e) { s.textContent = "Translation failed: " + e.message; }
+}
+
+// ---------- citations ----------
+const SOURCES = [
+  ["India Code", "Government", "Text, sections, translations, rules, notifications, repeal clauses and schedules, status", ["https://indiacode.gov.in", "https://indiacode.gov.in/server/api"]],
+  ["Constitution of India (on India Code)", "Government", "Rule that ordinances cease to operate: Articles 123(2) and 213(2)", ["https://indiacode.gov.in/handle/123456789/492360"]],
+  ["Bureau of Police Research and Development, Ministry of Home Affairs (hosted by Kerala Prisons)", "Government", "Old to new criminal law section tables (IPC to BNS, CrPC to BNSS, Evidence Act to BSA)", "MAPPING"],
+  ["e-Gazette of India", "Government", "Pointer for the original text of repealed laws", ["https://egazette.gov.in"]],
+  ["National Archives of India, Abhilekh Patal", "Government", "Pointer for the text of pre-1947 laws", ["https://www.abhilekh-patal.in"]],
+  ["Hugging Face", "Non-government", "AI models your browser downloads: bge-small-en-v1.5 (search) and the chat models you pick", ["https://huggingface.co/Xenova/bge-small-en-v1.5", "https://huggingface.co/BAAI/bge-small-en-v1.5", "https://huggingface.co/mlc-ai"]],
+  ["MLC WebLLM and Hugging Face transformers.js, loaded from jsDelivr", "Non-government", "Code that runs the AI models in your browser", ["https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm", "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/+esm", "https://github.com/mlc-ai/web-llm"]],
+  ["Google Fonts", "Non-government", "Inter, Space Grotesk, Noto Sans Devanagari and Noto Sans Tamil fonts", ["https://fonts.google.com"]],
+  ["Tesseract OCR", "Non-government", "Reading Hindi text from official PDFs whose fonts copy as garbled text", ["https://github.com/tesseract-ocr/tesseract"]],
+  ["Your browser's built-in AI (Chrome)", "Non-government", "Optional on-device translation and chat", ["https://developer.chrome.com/docs/ai/built-in"]],
+  ["GitHub Pages and Cloudflare", "Non-government", "Hosting and delivery of kanooncode.com", ["https://pages.github.com", "https://www.cloudflare.com"]],
+];
+let citeReady = false, citePage = 0;
+async function loadCite() {
+  if (!citeReady) {
+    citeReady = true;
+    if (!mapping) { try { mapping = await getJSON("data/mapping.json.gz"); } catch {} }
+    $("citesrc").querySelector("tbody").innerHTML = SOURCES.map(([n, k, use, urls]) => { const u = urls === "MAPPING" ? (mapping?.source?.urls || []) : urls;
+      return `<tr><td><b>${esc(n)}</b></td><td class="${k === "Government" ? "kind-g" : "kind-n"}">${esc(k)}</td><td>${esc(use)}</td><td>${u.map(x => `<a href="${esc(x)}">${esc(x.replace(/^https?:\/\//, ""))}</a>`).join("<br>")}</td></tr>`; }).join("");
+    $("citej").innerHTML = $("fj").innerHTML;
+    $("citej").addEventListener("change", () => { citePage = 0; drawCite(); });
+    let t; $("citeq").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { citePage = 0; drawCite(); }, 250); });
+  }
+  $("citecount").textContent = C.n_citations ? `${C.n_citations.toLocaleString("en-IN")} links` : "";
+  drawCite();
+}
+function drawCite() {
+  const j = $("citej").value, ws = words($("citeq").value), list = [];
+  for (let i = 0; i < C.rows.length; i++) { const r = C.rows[i]; if (j && r[F.jur] !== j) continue; if (ws.length && !ws.every(w => C.ntitle[i].includes(w))) continue; list.push(i); }
+  $("citeinfo").textContent = `${list.length.toLocaleString("en-IN")} laws`;
+  $("citelist").innerHTML = list.slice(citePage * PAGE, citePage * PAGE + PAGE).map(i => { const x = row(i);
+    return `<li><a class="t" href="#${lawHash(x.id)}">${esc(x.title)}</a><div class="meta">${esc(jurName(x.jur))} · ${x.shard ? `<a href="${esc(x.url)}">${esc(x.url)}</a> (India Code, Government)` : "Not on India Code"} · status: ${stChip(x)}${x.stsrc && x.stsrc !== x.url ? ` <a href="${esc(x.stsrc)}">${esc(x.stsrc)}</a>` : ""}</div></li>`; }).join("");
+  pager($("citepager"), citePage, list.length, p => { citePage = p; drawCite(); });
 }
 
 // ---------- section search ----------
@@ -404,7 +475,7 @@ window.KC = { get C() { return C; }, get F() { return F; }, row, loadShard, lawH
   opts($("ft"), "All types", [...new Set(C.rows.map(r => r[F.type]))].map(t => [t, TYPE[t] || t]));
   opts($("fs"), "All sectors", C.sectors.map((s, i) => [i, s]).sort((a, b) => a[1].localeCompare(b[1])));
   const nsec = C.rows.reduce((a, r) => a + (r[F.nsec] || 0), 0);
-  $("stats").innerHTML = [[C.rows.length, "laws"], [nsec, "sections"], [C.nsub, "rules, notifications and orders"], [jurs.length, "jurisdictions"]].map(([n, t]) => `<div><b>${Number(n).toLocaleString("en-IN")}</b><span>${t}</span></div>`).join("");
+  $("stats").innerHTML = [[C.n_indiacode, "laws on India Code"], [C.rows.length - C.n_indiacode, "repealed laws traced"], [nsec, "sections"], [C.nsub, "rules, notifications and orders"], [jurs.length, "jurisdictions"]].filter(([n]) => n).map(([n, t]) => `<div><b>${Number(n).toLocaleString("en-IN")}</b><span>${t}</span></div>`).join("");
   const top = Object.entries(byJ).sort((a, b) => b[1] - a[1]).slice(0, 12), max = top[0][1];
   $("jurbars").innerHTML = top.map(([j, n]) => `<div data-j="${esc(j)}" role="button" tabindex="0"><span>${esc(C.jur[j])}</span><i style="width:${(n / max * 100).toFixed(1)}%"></i><em>${n.toLocaleString("en-IN")}</em></div>`).join("");
   $("jurbars").querySelectorAll("div").forEach(d => { const go = () => { $("fj").value = d.dataset.j; if (location.hash) location.hash = ""; show("find"); runFind(); }; d.addEventListener("click", go); d.addEventListener("keydown", e => { if (e.key === "Enter") go(); }); });

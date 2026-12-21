@@ -153,7 +153,7 @@ function addMsg(role, html) {
   const d = document.createElement("div"); d.className = "msg " + role; d.innerHTML = html; $("asklog").append(d); d.scrollIntoView({block: "end"}); return d;
 }
 function sourcesHtml(hits) {
-  return `<ol class="srcs">${hits.map(h => `<li><a href="#${KC.lawHash(h.x.id)}${h.num != null ? "--s" + esc(h.num) : ""}">${esc(h.x.title)}${h.num != null ? ", section " + esc(h.num) : ""}</a> <span class="meta">${esc(KC.jurName(h.x.jur))}${h.head ? " · " + esc(h.head) : ""}</span></li>`).join("")}</ol>`;
+  return `<ol class="srcs">${hits.map(h => `<li><a href="#${KC.lawHash(h.x.id)}${h.num != null ? "--s" + esc(h.num) : ""}">${esc(h.x.title)}${h.num != null ? ", section " + esc(h.num) : ""}</a> <span class="meta">${esc(KC.jurName(h.x.jur))} · ${esc(KC.C.status?.[h.x.st] || "")}${h.head ? " · " + esc(h.head) : ""}</span></li>`).join("")}</ol>`;
 }
 async function ask(e) {
   e.preventDefault();
@@ -175,7 +175,7 @@ async function ask(e) {
       bot.innerHTML = `<div class="txt">Most relevant sections:</div>${sourcesHtml(hits)}${hits.slice(0, 3).map((h, i) => `<details class="box"><summary>[${i + 1}] ${esc(h.x.title)}${h.num != null ? ", section " + esc(h.num) : ""}</summary><div class="txt">${esc(h.text.slice(0, 2500))}</div></details>`).join("")}`;
       status(""); return;
     }
-    const ctx = hits.map((h, i) => `[${i + 1}] ${h.x.title} (${KC.jurName(h.x.jur)})${h.num != null ? `, Section ${h.num}` : ""}${h.head ? `: ${h.head}` : ""}\n${h.text.slice(0, 1100)}`).join("\n\n");
+    const ctx = hits.map((h, i) => `[${i + 1}] ${h.x.title} (${KC.jurName(h.x.jur)}; status: ${KC.C.status?.[h.x.st] || "not stated"})${h.num != null ? `, Section ${h.num}` : ""}${h.head ? `: ${h.head}` : ""}\n${h.text.slice(0, 1100)}`).join("\n\n");
     const msgs = [{role: "system", content: SYSTEM}, ...history.slice(-4), {role: "user", content: `Law sections:\n\n${ctx}\n\nQuestion: ${q}`}];
     bot.innerHTML = `<div class="txt">Loading the model…</div>${sourcesHtml(hits)}`;
     const t = bot.querySelector(".txt");

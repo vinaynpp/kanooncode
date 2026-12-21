@@ -81,6 +81,14 @@ table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line)
 nav.tabs .brand{display:none;scroll-snap-align:start;font:700 17px/44px "Space Grotesk",sans-serif;text-decoration:none;flex:none;padding-right:4px}
 .mobnote{display:none}
 .toc summary{display:none}
+footer.site{border-top:1px solid var(--line);margin-top:40px;padding-block:18px calc(18px + env(safe-area-inset-bottom))}
+footer.site .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:14px}
+.stbox{border-left:4px solid var(--line);padding-left:12px}
+.stbox.r{border-left-color:#c0392b}.stbox.o,.stbox.p{border-left-color:#e0a100}.stbox.c{border-left-color:#19a463}
+.chip.r{background:#fde2df;border-color:transparent;color:#7a1a10}
+@media(prefers-color-scheme:dark){.chip.r{background:#3a1512;color:#ffb4a8}}
+.src{font-size:13px;color:var(--soft)}
+.kind-g{color:#127a49;font-weight:600}.kind-n{color:#9a6a00;font-weight:600}
 .legal{white-space:normal;max-width:82ch}
 .lp{margin-left:calc(var(--d,0) * 1.6em);padding:3px 0}
 .lp:not([style*="--d:0"]){border-left:2px solid var(--line);padding-left:10px}
@@ -171,7 +179,7 @@ details.foot{margin-top:10px}
    <select id="fj" aria-label="Jurisdiction"></select>
    <select id="ft" aria-label="Type"></select>
    <select id="fs" aria-label="Sector"></select>
-   <select id="fr" aria-label="Status"><option value="">In force and repealed</option><option value="0">In force only</option><option value="1">Repealed only</option></select>
+   <select id="fr" aria-label="Status"><option value="">All statuses</option><option value="c">Current on India Code</option><option value="r">Repealed</option><option value="p">Repealed in some states</option><option value="o">Ordinances, ceased</option><option value="n">Not yet in force</option><option value="u">Status not stated</option></select>
    <select id="fo" aria-label="Sort"><option value="rel">Best match</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="az">A to Z</option></select>
   </div>
   <div class="meta" id="findcount"></div>
@@ -219,6 +227,22 @@ details.foot{margin-top:10px}
 
  <section id="v-law" class="hidden"></section>
 
+ <section id="v-cite" class="hidden">
+  <div style="max-width:90ch;margin:24px 0 60px">
+   <h2 style="font-size:28px">Citations</h2>
+   <p>Every fact on this site links to where it came from. This page lists every source the site uses. Government sources are official publications of the Government of India or a state government. Non-government sources are tools and hosts the site relies on, or third-party material, and are always labelled as such.</p>
+   <p><a class="chip g" href="data/citations.csv.gz" download>Download every source link (CSV, compressed)</a> <span class="meta" id="citecount"></span></p>
+   <h3 style="margin-top:24px">Sources used</h3>
+   <div class="scroll"><table class="stack" id="citesrc"><thead><tr><th>Source</th><th>Kind</th><th>Used for</th><th>Links</th></tr></thead><tbody></tbody></table></div>
+   <h3 style="margin-top:28px">Every law and its source</h3>
+   <p class="meta">Each law's India Code page, and the source of its status. Section links are on each law's page and in the download above.</p>
+   <div class="filters"><select id="citej" aria-label="Jurisdiction"></select><input id="citeq" type="search" placeholder="Filter by title" aria-label="Filter laws by title"></div>
+   <div class="meta" id="citeinfo"></div>
+   <ul class="res" id="citelist"></ul>
+   <div class="pager" id="citepager"></div>
+  </div>
+ </section>
+
  <section id="v-about" class="hidden">
   <div style="max-width:72ch;margin:24px 0 60px">
    <h2 style="font-size:28px">About the data</h2>
@@ -232,6 +256,12 @@ details.foot{margin-top:10px}
   </div>
  </section>
 </main>
+<footer class="site"><div class="wrap">
+ <a href="#citations">Citations</a>
+ <a href="#about">About the data</a>
+ <a href="https://indiacode.gov.in">India Code (official source)</a>
+ <span class="meta">Not legal advice. Check the official text before relying on it.</span>
+</div></footer>
 <script src="app.js"></script>
 </body>
 </html>
