@@ -5,9 +5,9 @@ out/repeal_clauses.json (repeals_scan.py), raw/schedules/*.json (repeal_schedule
 Output: out/repeals.json = {"events": [...], "stubs": [...], "stats": {...}}
 Every event keeps the source link (India Code section or schedule page) and the matched text.
 """
-import json, glob, re, collections
+import json, glob, re, collections, os
 C = json.load(open('web/data/catalog.json')); F = C['f']
-rows = {r[0]: dict(zip(F, r)) for r in C['rows']}
+rows = {r[0]: dict(zip(F, r)) for r in C['rows'][:C.get('n_indiacode', len(C['rows']))]}
 SITE = "https://indiacode.gov.in"
 STATE_HINT = [(r"\bU\.\s?P\.|\bUP\b|United Provinces|Uttar Pradesh", "up"), (r"\bOrissa\b|\bOdisha\b|\bOri\.", "od"), (r"\bBihar\b|\bBih\.", "br"),
               (r"\bBengal\b|\bBen\.", "wb"), (r"\bMadras\b|Tamil Nadu|\bT\.N\.", "tn"), (r"\bMysore\b|Karnataka|\bKar\.", "ka"),
@@ -95,11 +95,13 @@ for fn in glob.glob('raw/schedules/*.json'):
     for c in cites(flat):
         add(s['law'], c, f"{SITE}/handle/{s['handle']}", f"{s['title'].strip()} (schedule)", c['raw'], bool(re.search(r"in its application to", c['raw'])))
 # 3. Repealing laws whose schedule is only inside their own text (mostly state Acts split from PDFs)
-for fn in sorted(glob.glob('web/data/text/*.json')):
+for fn in sorted(f for f in glob.glob('web/data/text/*.json') if 'central-rep' not in f and 'central-old' not in f):
     d = json.load(open(fn))
     for lid, L in d.items():
         if lid in sched_laws or not re.search(r"repeal", rows[lid]['title'], re.I): continue
         t = (L.get('full') or {}).get('en') or "\n".join((s[2] or {}).get('en', '') for s in L.get('sec') or [])
+        pdf_txt = f"raw/repeal_pdfs/{lid.strip('/').replace('/', '_')}.txt"
+        if len(t) < 300 and os.path.exists(pdf_txt): t = open(pdf_txt).read()
         i = t.upper().find('SCHEDULE')
         if i < 0: continue
         flat = re.sub(r"\s+", " ", t[i:])

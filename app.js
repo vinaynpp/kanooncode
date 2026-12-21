@@ -197,7 +197,7 @@ async function loadShard(name, status) {
 // ---------- status and history ----------
 let hist = null;
 async function loadHist() { if (!hist) hist = await getJSON("data/history.json.gz"); return hist; }
-const ST_CLASS = {r: "r", p: "", o: "", n: "", c: "g", u: ""};
+const ST_CLASS = {r: "r", s: "r", p: "", o: "", n: "", c: "g", u: ""};
 const stChip = x => `<a class="chip ${ST_CLASS[x.st] || ""}" href="${esc(x.stsrc || x.url)}" title="Source for this status">${esc(C.status[x.st] || "Status not stated")}</a>`;
 const SRC = (url, label) => url ? ` <a class="src" href="${esc(url)}">${esc(label || "source")}</a>` : "";
 function lawLink(id, title) { const i = C.byId[id]; return i != null ? `<a href="#${lawHash(id)}">${esc(row(i).title)}</a>` : esc(title || id); }
@@ -209,7 +209,7 @@ function statusBox(x, H) {
     o: `An ordinance stops operating six weeks after the legislature next meets unless it is passed as an Act, under Article 123(2) of the Constitution (Article 213(2) for state ordinances).${SRC(x.stsrc, "Constitution of India on India Code")}`,
     n: `India Code lists this Act under "Acts not enforced": it has been passed but not yet brought into force.${SRC(x.url, "India Code page")}`,
   }[x.st] || "";
-  const evHtml = ev.map(([t, by, byT, src, how, text, inJ]) => `<li>${t === "repealed" ? "Repealed by" : `Repealed in ${esc(j(inJ))} by`} ${lawLink(by, byT)}, ${esc(how)}.${SRC(src, "Source on India Code")}${text ? `<div class="meta">“${esc(text.length > 300 ? text.slice(0, 300) + "…" : text)}”</div>` : ""}</li>`).join("");
+  const evHtml = ev.map(([t, by, byT, src, how, text, inJ]) => `<li>${t === "spent" ? "Listed as spent (it has done its work and no longer has effect)" : t === "repealed" ? (by ? "Repealed by " + lawLink(by, byT) : "Repealed") : `Repealed in ${esc(j(inJ))} by ${lawLink(by, byT)}`}, ${esc(how)}.${SRC(src, "Source on India Code")}${text ? `<div class="meta">“${esc(text.length > 300 ? text.slice(0, 300) + "…" : text)}”</div>` : ""}</li>`).join("");
   const reps = (H && H.repeals) || [];
   const repHtml = reps.length ? `<details class="box"><summary><b>This law repealed ${reps.length} other law${reps.length > 1 ? "s" : ""}</b></summary><ul>${reps.map(([id, t, ty, inJ]) => `<li>${lawLink(id, t)}${ty !== "repealed" ? ` <span class="meta">(in ${esc(j(inJ))} only)</span>` : ""}</li>`).join("")}</ul></details>` : "";
   return `<div class="box stbox ${esc(x.st)}"><div><b>Status: ${esc(C.status[x.st])}</b></div>${why ? `<div class="meta">${why}</div>` : ""}${evHtml ? `<ul>${evHtml}</ul>` : ""}<div class="meta">Repeals were found automatically in India Code texts and may contain errors. Check the cited source.</div></div>${repHtml}`;
@@ -219,7 +219,7 @@ function openStub(x, H) {
    <h2 style="font-size:clamp(26px,4vw,38px)">${esc(x.title)}</h2>
    <div>${stChip(x)}</div>
    ${statusBox(x, H)}
-   <p>India Code does not carry this law's text because it was repealed. It is listed here because a law on India Code repealed it, and the source above is where that repeal is recorded.</p>
+   <p>India Code does not carry this law's text. It is listed here because a law on India Code repealed it, and the source above is where that repeal is recorded.</p>
    <p class="meta">Where to look for the original text: the <a href="https://egazette.gov.in">e-Gazette of India</a> (Government) for laws from 1922 on, the <a href="https://www.abhilekh-patal.in">National Archives of India, Abhilekh Patal</a> (Government) for older laws, and the state gazette for state laws.</p></div>`;
   scrollTo({top: 0});
 }
@@ -281,7 +281,7 @@ async function openLaw(i, anchor) {
         const oldId = {ipc_bns: "/in/central/act/1860/45", crpc_bnss: "/in/central/act/1974/2", iea_bsa: "/in/central/act/1872/1"}[mapKey];
         const oldHtml = old.length ? `<div class="meta">Replaces: ${[...new Set(old)].map(o => { const sn = (o.match(/\d+[A-Z]*/) || [""])[0]; return C.byId[oldId] != null && sn ? `<a class="chip g" href="#${lawHash(oldId)}--s${esc(sn)}">${esc(o)}</a>` : `<span class="chip g">${esc(o)}</span>`; }).join("")}</div>` : "";
         const open = !collapsed || ws.length || ("s" + num) === anchor;
-        return `<section class="sec" id="${lawHash(x.id)}--s${esc(num)}"><details class="secd"${open ? " open" : ""}><summary><h3>${esc(num)}. ${esc(hd?.en || "")}</h3></summary>${oldHtml}<div class="cols">${parts}</div>${missing.length ? `<div class="meta">${missing.map(l => esc(LANG[l] || l)).join(", ")}: not split into sections yet; the full text is at the end of this page.</div>` : ""}${foot ? `<details class="foot"><summary>Amendment notes</summary>${hl(foot, ws)}</details>` : ""}<div class="meta"><a href="${esc(url || x.url)}">Section on India Code</a></div></details></section>`;
+        return `<section class="sec" id="${lawHash(x.id)}--s${esc(num)}"><details class="secd"${open ? " open" : ""}><summary><h3>${esc(num)}. ${esc(hd?.en || "")}</h3></summary>${oldHtml}<div class="cols">${parts}</div>${missing.length ? `<div class="meta">${missing.map(l => esc(LANG[l] || l)).join(", ")}: not split into sections yet; the full text is at the end of this page.</div>` : ""}${foot ? `<details class="foot"><summary>Amendment notes</summary>${hl(foot, ws)}</details>` : ""}<div class="meta"><a href="${esc(url || x.url)}">${(url || x.url).includes("indiacode.gov.in") ? "Section on India Code" : "Source PDF (Government)"}</a></div></details></section>`;
       }).join("");
     } else body.innerHTML = "";
     const full = Object.entries(L.full || {}).filter(([l]) => show.includes(l) || (secList.length && l !== "en"));
@@ -327,6 +327,9 @@ const SOURCES = [
   ["India Code", "Government", "Text, sections, translations, rules, notifications, repeal clauses and schedules, status", ["https://indiacode.gov.in", "https://indiacode.gov.in/server/api"]],
   ["Constitution of India (on India Code)", "Government", "Rule that ordinances cease to operate: Articles 123(2) and 213(2)", ["https://indiacode.gov.in/handle/123456789/492360"]],
   ["Bureau of Police Research and Development, Ministry of Home Affairs (hosted by Kerala Prisons)", "Government", "Old to new criminal law section tables (IPC to BNS, CrPC to BNSS, Evidence Act to BSA)", "MAPPING"],
+  ["India Code, Repeal Acts and Spent Acts collections", "Government", "4,651 repealed and spent central Acts back to 1834, with their PDFs and repeal notes", ["https://indiacode.gov.in/handle/123456789/487807"]],
+  ["Maharashtra Police, Government of Maharashtra", "Government", "Text of the repealed Indian Penal Code, 1860 and Code of Criminal Procedure, 1973 (India Code no longer carries them)", ["https://www.mahapolice.gov.in/uploads/acts_rules/TheIndianPenalCode.pdf", "https://www.mahapolice.gov.in/uploads/acts_rules/TheCodeOfCriminalProcedure1973.pdf"]],
+  ["Uttar Pradesh Police, Government of Uttar Pradesh", "Government", "Text of the repealed Indian Evidence Act, 1872", ["https://www.uppolice.gov.in/Site-Content/uploaded-content/pdf/ieact.pdf"]],
   ["e-Gazette of India", "Government", "Pointer for the original text of repealed laws", ["https://egazette.gov.in"]],
   ["National Archives of India, Abhilekh Patal", "Government", "Pointer for the text of pre-1947 laws", ["https://www.abhilekh-patal.in"]],
   ["Hugging Face", "Non-government", "AI models your browser downloads: bge-small-en-v1.5 (search) and the chat models you pick", ["https://huggingface.co/Xenova/bge-small-en-v1.5", "https://huggingface.co/BAAI/bge-small-en-v1.5", "https://huggingface.co/mlc-ai"]],
