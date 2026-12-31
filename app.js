@@ -149,9 +149,10 @@ function show(v) {
 }
 const MOBILE = matchMedia("(max-width: 700px)");
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1));
+  let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch {}
   if (h.startsWith("law-")) { const i = C.byHash[h.split("--")[0]]; if (i != null) return openLaw(i, h.split("--")[1]); }
   if (h.startsWith("bill-")) return openBill(h);
+  if (h.startsWith("old-to-new?")) { const u = new URLSearchParams(location.hash.split("?")[1]); $("mq").value = u.get("q") || ""; $("mlaw").value = u.get("law") || ""; if ($("mlaw").selectedIndex < 0) $("mlaw").value = ""; show("map"); loadMap(); return scrollTo({top: 0}); }
   const v = {ask:"ask", sections:"sec", "old-to-new":"map", rules:"sub", about:"about", citations:"cite", bills:"bills"}[h] || "find";
   show(v);
   if (v === "ask") loadAsk(); if (v === "map") loadMap(); if (v === "sub") loadSub(); if (v === "sec") loadHeads(); if (v === "cite") loadCite(); if (v === "bills") loadBills();
@@ -309,7 +310,7 @@ async function openLaw(i, anchor) {
         const parts = show.filter(l => tx?.[l]).map(l => tx?.[l] ? `<div><div class="lang">${esc(LANG[l] || l)}</div>${hd?.[l] && l !== "en" ? `<b>${esc(hd[l])}</b>` : ""}<div class="txt" data-l="${l}" data-r="${RAW.push([tx[l], pdfLang(l)]) - 1}">${legal(tx[l], ws, pdfLang(l))}</div></div>` : (l === "en" ? "" : `<div><div class="lang">${esc(LANG[l] || l)}</div><span class="meta">Not split into sections yet; see the full ${esc(LANG[l] || l)} text below.</span></div>`)).join("");
         const old = mapKey ? (mapping[mapKey].filter(m => m.new_section.split("(")[0] === String(num)).map(m => m.is_new_provision ? "new provision" : m.old_law + " " + m.old_section)) : [];
         const oldId = {ipc_bns: "/in/central/act/1860/45", crpc_bnss: "/in/central/act/1974/2", iea_bsa: "/in/central/act/1872/1"}[mapKey];
-        const oldHtml = old.length ? `<div class="meta">Replaces: ${[...new Set(old)].map(o => { const sn = (o.match(/\d+[A-Z]*/) || [""])[0]; return C.byId[oldId] != null && sn ? `<a class="chip g" href="#${lawHash(oldId)}--s${esc(sn)}">${esc(o)}</a>` : `<span class="chip g">${esc(o)}</span>`; }).join("")}</div>` : "";
+        const oldHtml = old.length ? `<div class="meta">Replaces: ${[...new Set(old)].map(o => { const sn = (o.match(/\d+(?:-?[A-Z]+)?/) || [""])[0].replace("-", ""); return C.byId[oldId] != null && sn ? `<a class="chip g" href="#${lawHash(oldId)}--s${esc(sn)}">${esc(o)}</a>` : `<span class="chip g">${esc(o)}</span>`; }).join("")}</div>` : "";
         const open = !collapsed || ws.length || ("s" + num) === anchor;
         return `<section class="sec" id="${lawHash(x.id)}--s${esc(num)}"><details class="secd"${open ? " open" : ""}><summary><h3>${esc(num)}. ${esc(hd?.en || "")}</h3></summary>${oldHtml}<div class="cols">${parts}</div>${missing.length ? `<div class="meta">${missing.map(l => esc(LANG[l] || l)).join(", ")}: not split into sections yet; the full text is at the end of this page.</div>` : ""}${foot ? `<details class="foot"><summary>Amendment notes</summary>${hl(foot, ws)}</details>` : ""}<div class="meta"><a href="${esc(url || x.url)}">${(url || x.url).includes("indiacode.gov.in") ? "Section on India Code" : "Source PDF (Government)"}</a></div></details></section>`;
       }).join("");
@@ -467,6 +468,7 @@ const SOURCES = [
   ["India Code", "Government", "Text, sections, translations, rules, notifications, repeal clauses and schedules, status", ["https://indiacode.gov.in", "https://indiacode.gov.in/server/api"]],
   ["Constitution of India (on India Code)", "Government", "Rule that ordinances cease to operate: Articles 123(2) and 213(2)", ["https://indiacode.gov.in/handle/123456789/492360"]],
   ["Bureau of Police Research and Development, Ministry of Home Affairs (hosted by Kerala Prisons)", "Government", "Old to new criminal law section tables (IPC to BNS, CrPC to BNSS, Evidence Act to BSA)", "MAPPING"],
+  ["PRS Legislative Research", "Non-government", "Notes on IPC offences left out of the BNS (sedition, adultery, section 377, attempt to suicide)", ["https://prsindia.org/files/bills_acts/bills_parliament/2023/Legislistive_Brief-Bharatiya_Nyaya_Sanhita_2023.pdf"]],
   ["India Code, Repeal Acts and Spent Acts collections", "Government", "4,651 repealed and spent central Acts back to 1834, with their PDFs and repeal notes", ["https://indiacode.gov.in/handle/123456789/487807"]],
   ["Maharashtra Police, Government of Maharashtra", "Government", "Text of the repealed Indian Penal Code, 1860 and Code of Criminal Procedure, 1973 (India Code no longer carries them)", ["https://www.mahapolice.gov.in/uploads/acts_rules/TheIndianPenalCode.pdf", "https://www.mahapolice.gov.in/uploads/acts_rules/TheCodeOfCriminalProcedure1973.pdf"]],
   ["Uttar Pradesh Police, Government of Uttar Pradesh", "Government", "Text of the repealed Indian Evidence Act, 1872", ["https://www.uppolice.gov.in/Site-Content/uploaded-content/pdf/ieact.pdf"]],
@@ -547,22 +549,60 @@ $("fulltext").addEventListener("click", async () => {
   }).join("");
 });
 
-// ---------- old to new ----------
-async function loadMap(quiet) {
-  if (!mapping) mapping = await getJSON("data/mapping.json.gz");
-  if (!quiet) runMap();
+// ---------- old to new (search rules are in mapsearch.js) ----------
+let MS = null, mapIx = null, mapRes = null, mapPage = 0, mapTimer = 0, mapLoading = null;
+const MAPTRY = ["420", "302", "498A", "CrPC 154", "BNS 103", "FIR", "anticipatory bail", "cheating", "sedition"];
+function loadMap() {
+  if (mapIx) { runMap(); return mapLoading; }
+  $("mapcount").textContent = "Loading…";
+  return mapLoading ||= (async () => {
+    try {
+      [MS, mapping] = await Promise.all([import("./mapsearch.js"), mapping || getJSON("data/mapping.json.gz")]);
+      mapIx = MS.buildIndex(mapping);
+    } catch (e) { mapLoading = null; $("mapcount").textContent = "Could not load the comparison tables: " + e.message; return; }
+    $("mapsrc").innerHTML = `Source: ${esc(mapping.source.publisher)} (Government). ${mapping.source.urls.map((u, i) => `<a href="${esc(u)}">${["IPC and BNS", "CrPC and BNSS", "Evidence Act and BSA"][i]} table (PDF)</a>`).join(", ")}. Everyday-word matches are chosen by this site to help you find sections. They are not part of the official tables.`;
+    runMap();
+  })();
+}
+function secLink(key, side, sec, label) {
+  const P = MS.PAIRS[key], s = MS.parseSections(sec)[0], id = side === "n" ? P.newId : P.oldId;
+  const ok = s && C?.byId[id] != null && (side === "n" || mapping.old_text?.[key]?.includes(s.n));
+  return ok ? `<a href="#${lawHash(id)}--s${esc(s.n)}">${esc(label)}</a>` : esc(label);
+}
+const mapOld = x => secLink(x.key, "o", x.r.old_section, `${MS.PAIRS[x.key].o} ${MS.prettySection(x.r.old_section)}`);
+const mapNew = x => secLink(x.key, "n", x.r.new_section, /^\d/.test(x.r.new_section) ? `${MS.PAIRS[x.key].n} ${MS.prettySection(x.r.new_section)}` : `${MS.prettySection(x.r.new_section)} (${MS.PAIRS[x.key].n})`);
+const oldBlank = x => !MS.parseSections(x.r.old_section).length;
+function mapNote(x) {
+  const r = x.r;
+  if (!r.dropped) return "";
+  return `${esc(r.note || "The official table does not match this old section to any new section.")}${r.see.length ? ` See ${r.see.map(s => secLink(x.key, "n", s, `${MS.PAIRS[x.key].n} ${s}`)).join(", ")}.` : ""}${r.sources.map(([t, u]) => ` <a class="src" href="${esc(u)}">Source: ${esc(t)}</a>`).join("")}`;
 }
 function runMap() {
-  const key = $("mlaw").value, q = $("mq").value.trim(), ws = words(q), rows = mapping[key];
-  const isNum = /^\d+[A-Z]?$/i.test(q);
-  const hit = rows.filter(r => !q ? true : isNum ? r.old_section.split(/[^0-9A-Za-z]+/).some(p => p.toUpperCase() === q.toUpperCase()) || r.old_section.toUpperCase().startsWith(q.toUpperCase() + "(") : ws.every(w => norm(r.subject + " " + r.summary).includes(w)));
-  const [o, n] = key === "ipc_bns" ? ["IPC", "BNS"] : key === "crpc_bnss" ? ["CrPC", "BNSS"] : ["Evidence Act", "BSA"];
-  const lawId = Object.keys(NEWLAW).find(k => NEWLAW[k] === key), li = C.byId[lawId];
-  $("mapcount").textContent = `${hit.length} rows`;
-  $("maptab").innerHTML = `<thead><tr><th>${o} section</th><th>${n} section</th><th>Subject</th><th>What changed</th></tr></thead><tbody>` + hit.slice(0, 400).map(r => `<tr><td>${esc(r.is_new_provision ? "New" : r.old_section)}</td><td>${li != null ? `<a href="#${lawHash(lawId)}--s${esc(r.new_section.split("(")[0])}">${esc(r.new_section)}</a>` : esc(r.new_section)}</td><td>${hl(r.subject, ws)}</td><td>${hl(r.summary, ws)}</td></tr>`).join("") + "</tbody>";
+  if (!mapIx) return;
+  const q = $("mq").value.trim(), only = $("mlaw").value;
+  mapRes = MS.search(mapIx, q, only); mapPage = 0;
+  const u = new URLSearchParams(); if (q) u.set("q", q); if (only) u.set("law", only);
+  if (!$("v-map").classList.contains("hidden")) history.replaceState(history.state, "", "#old-to-new" + (String(u) ? "?" + u : ""));
+  const n = mapRes.hits.length, secs = mapRes.mode === "section";
+  // For a section number, say the answer in words above the table.
+  $("mapans").innerHTML = secs && n && n <= 8 ? `<div class="box"><ul>${mapRes.hits.map(({x, side}) => `<li>${x.r.dropped ? `<b>${mapOld(x)}</b> has no matching new section in the official table.`
+    : x.r.is_new_provision || oldBlank(x) ? `<b>${mapNew(x)}</b> ${x.r.is_new_provision && x.r.old_section ? "is new. It has no old section." : "has no single old section."}`
+    : side === "new" ? `<b>${mapNew(x)}</b> replaced <b>${mapOld(x)}</b>` : `<b>${mapOld(x)}</b> is now <b>${mapNew(x)}</b>`}<div class="meta">${esc(x.r.subject)}</div></li>`).join("")}</ul></div>` : "";
+  if (!n) $("mapcount").textContent = mapRes.secs.length ? `Section ${mapRes.secs.map(s => s.n + s.sub).join(", ")} is not in the official tables for ${mapRes.lawNames}. Check the number, or search by words.` : `Nothing found for “${q}”. Try a section number, or a simpler word such as “theft” or “bail”.`;
+  else $("mapcount").textContent = `${mapRes.note ? mapRes.note + " " : ""}${n.toLocaleString("en-IN")} ${n === 1 ? "row" : "rows"}${q && mapRes.mode === "words" ? ", best match first" : ""}`;
+  drawMap();
 }
-$("f-map").addEventListener("submit", e => { e.preventDefault(); runMap(); });
-$("mlaw").addEventListener("change", runMap);
+function drawMap() {
+  const hits = mapRes.hits.slice(mapPage * PAGE, mapPage * PAGE + PAGE), m = t => MS.mark(t, mapRes.stems, esc);
+  $("maptab").innerHTML = hits.length ? "<thead><tr><th>Old section</th><th>New section</th><th>Subject</th><th>What changed</th></tr></thead><tbody>" + hits.map(({x}) =>
+    `<tr><td>${x.r.is_new_provision ? (x.r.old_section ? "None (new)" : "Several") : mapOld(x)}</td><td>${x.r.dropped ? `<span class="chip y">Not in the table</span>` : mapNew(x)}</td><td>${m(x.r.subject)}</td><td>${x.r.dropped ? mapNote(x) : m(x.r.summary)}</td></tr>`).join("") + "</tbody>" : "";
+  pager($("mappager"), mapPage, mapRes.hits.length, p => { mapPage = p; drawMap(); });
+}
+$("maptry").insertAdjacentHTML("beforeend", MAPTRY.map(t => `<button type="button">${esc(t)}</button>`).join(""));
+$("maptry").addEventListener("click", e => { if (e.target.tagName === "BUTTON") { $("mq").value = e.target.textContent; $("mlaw").value = ""; runMap(); } });
+$("f-map").addEventListener("submit", e => { e.preventDefault(); clearTimeout(mapTimer); runMap(); });
+$("mq").addEventListener("input", () => { clearTimeout(mapTimer); mapTimer = setTimeout(runMap, 150); });
+$("mlaw").addEventListener("change", () => runMap());
 
 // ---------- rules and notifications ----------
 async function loadSub() {

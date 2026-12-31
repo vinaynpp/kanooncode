@@ -51,6 +51,11 @@ nav.tabs button{flex:none}
 nav.tabs #theme{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
 nav.tabs #theme svg{width:18px;height:18px}
 .searchrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:20px 0 12px}
+#f-map select{grid-column:1/-1;justify-self:start}
+.try{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.try button{min-height:36px;padding:0 12px;font-size:14px;border-color:var(--line)}
+#mapans ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#mapans b{font-size:18px}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .filters select{max-width:100%}
 .meta{color:var(--soft);font-size:14px}
@@ -226,13 +231,17 @@ details.foot{margin-top:10px}
 
  <section id="v-map" class="hidden">
   <h2 style="margin-top:24px;font-size:28px">Which new section replaced the old one?</h2>
-  <p class="meta">From the official correspondence tables of the Bureau of Police Research &amp; Development. The three new criminal laws replaced the old ones on 1 July 2024.</p>
-  <form class="searchrow" id="f-map" style="grid-template-columns:auto minmax(0,1fr) auto">
-   <select id="mlaw" aria-label="Old law"><option value="ipc_bns">IPC to BNS</option><option value="crpc_bnss">CrPC to BNSS</option><option value="iea_bsa">Evidence Act to BSA</option></select>
-   <input id="mq" type="search" placeholder="Section number or words, e.g. 420, 302, 154, bail" aria-label="Section or words"><button>Look up</button>
+  <p class="meta">The three new criminal laws replaced the IPC, the CrPC and the Evidence Act on 1 July 2024. Search by old or new section number, or in everyday words.</p>
+  <form class="searchrow" id="f-map">
+   <input id="mq" type="search" placeholder="e.g. 420, CrPC 154, BNS 103, FIR, bail" aria-label="Section number or words" autocomplete="off"><button>Look up</button>
+   <select id="mlaw" aria-label="Which laws"><option value="">All three laws</option><option value="ipc_bns">IPC and BNS</option><option value="crpc_bnss">CrPC and BNSS</option><option value="iea_bsa">Evidence Act and BSA</option></select>
   </form>
+  <div class="try" id="maptry"><span class="meta">Try</span></div>
+  <div id="mapans" aria-live="polite"></div>
   <div class="meta" id="mapcount"></div>
   <div class="scroll"><table class="stack" id="maptab"></table></div>
+  <div class="pager" id="mappager"></div>
+  <p class="meta" id="mapsrc"></p>
  </section>
 
  <section id="v-sub" class="hidden">

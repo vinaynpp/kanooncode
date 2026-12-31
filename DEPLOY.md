@@ -33,3 +33,7 @@ That is well inside the GitHub Pages limits of 1 GB per site and 100 MB per file
 - Refresh: `scripts/harvest_bills.py` (saves the raw JSON pages to `raw/bills/`; delete them first to fetch fresh), then `scripts/bills_build.py`, then `scripts/citations_build.py`. Run them after `past_laws_build.py`.
 - The raw pages from each harvest are kept in `history/raw_sansad_bills_<date>.tar.gz`.
 - State legislature bills are not included yet: the state e-Vidhan (NeVA) bill pages redirect automated visitors to the NeVA home page.
+
+## Old law to new law
+- `mapsearch.js` holds the search rules, including the list of everyday words (`TOPICS`) and the sections they point to. Test with `node --test scripts/mapsearch.test.mjs`.
+- `data/mapping.json.gz` is built from the three BPR&D PDFs: `scripts/parse_mapping.py <pdf folder> data/mapping.json.gz`, then `scripts/mapping_dropped.py data/mapping.json.gz data/text/central-old.json.gz`.
